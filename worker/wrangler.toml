@@ -5,3 +5,4 @@ compatibility_date = "2026-10-28"
 # Cloudflare Workers Builds can provision this KV namespace during deployment.
 [[kv_namespaces]]
 binding = "ORDERS"
+id = "2c400cf37a8a451bba1e9e03b61fdad8"
