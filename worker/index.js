@@ -85,7 +85,7 @@ async function createInvoice(request, env) {
   }
   const record = {
     orderId, product: body.product, productName: product.name, amountUsd: product.amount,
-    kind: product.kind, status: "waiting", invoiceId: data.id || null, createdAt: new Date().toISOString()
+    kind: product.kind, status: "waiting", currency: "USD", invoiceId: data.id || null, createdAt: new Date().toISOString()
   };
   await env.ORDERS.put("order:" + orderId, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
   return json({ orderId, invoiceUrl: data.invoice_url, amountUsd: product.amount }, 200, origin || "https://shekubellabendu91-create.github.io");
@@ -104,10 +104,18 @@ async function receiveWebhook(request, env) {
   if (!stored) return json({ ok: true });
   const order = JSON.parse(stored);
   const status = String(payload.payment_status || "").toLowerCase();
+  const incomingAmount = Number(payload.price_amount);
+  const incomingCurrency = String(payload.price_currency || "").toUpperCase();
+  if (!Number.isFinite(incomingAmount) || Math.abs(incomingAmount - Number(order.amountUsd)) > 0.000001 || incomingCurrency !== String(order.currency || "USD").toUpperCase()) {
+    return json({ error: "Payment amount or currency mismatch." }, 400);
+  }
+  if (order.invoiceId && payload.invoice_id && String(order.invoiceId) !== String(payload.invoice_id)) return json({ error: "Invoice mismatch." }, 400);
+  // Once paid, never allow subsequent callbacks to downgrade or overwrite paid state.
+  if (order.paid === true) return json({ ok: true });
+  if (!["waiting", "confirming", "confirmed", "sending", "partially_paid", "failed", "expired", "refunded", "finished"].includes(status)) return json({ error: "Unknown payment status." }, 400);
   order.status = status;
   order.updatedAt = new Date().toISOString();
   order.paymentId = payload.payment_id || null;
-  // Mark payment as paid only after NOWPayments reports "finished".
   order.paid = status === "finished";
   await env.ORDERS.put("order:" + orderId, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 * 90 });
   return json({ ok: true });
