@@ -45,7 +45,7 @@ async function verifyIpn(payload, signature, secret) {
 }
 async function createInvoice(request, env) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== "https://shekubellabendu91-create.github.io") {
+  if (origin && origin !== "https://shekubellabendu91-create.github.io" && origin !== "https://bella-digital-hub.vercel.app" && origin !== "https://bella-digital-hub-shekubellabendu91-4031.vercel.app") {
     return json({ error: "Origin not allowed." }, 403);
   }
   if (!env.NOWPAYMENTS_API_KEY || !env.IPN_SECRET || !env.ORDERS) {
@@ -63,8 +63,8 @@ async function createInvoice(request, env) {
     order_id: orderId,
     order_description: product.name,
     ipn_callback_url: workerOrigin + "/webhook/nowpayments",
-    success_url: "https://shekubellabendu91-create.github.io/bella-digital-hub/?payment=return",
-    cancel_url: "https://shekubellabendu91-create.github.io/bella-digital-hub/?payment=cancelled"
+    success_url: "https://bella-digital-hub.vercel.app/?payment=return",
+    cancel_url: "https://bella-digital-hub.vercel.app/?payment=cancelled"
   };
   const response = await fetch("https://api.nowpayments.io/v1/invoice", {
     method: "POST",
