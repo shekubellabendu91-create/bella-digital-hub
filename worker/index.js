@@ -120,17 +120,47 @@ async function receiveWebhook(request, env) {
   await env.ORDERS.put("order:" + orderId, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 * 90 });
   return json({ ok: true });
 }
+function buildTemplatePack(order) {
+  const brand = "Your Brand";
+  return "BELLA DIGITAL HUB — DIGITAL TEMPLATE PACK\\n\\n" +
+    "1. BRAND INTRODUCTION\\nWrite a short introduction describing your business, who it serves, and the value it offers.\\n\\n" +
+    "2. SOCIAL CAPTION TEMPLATES\\n[Product highlight] Introducing [product/service]. Designed for [audience]. Message us to learn more.\\n\\n" +
+    "[Helpful tip] Here is one practical tip for [audience]: [tip]. Save this post and share it.\\n\\n" +
+    "[Behind the scenes] A little look at how we [process]. We care about [value].\\n\\n" +
+    "[FAQ] Question: [customer question]. Answer: [clear answer based on your actual service].\\n\\n" +
+    "[Call to action] Ready to learn more about [offer]? Contact us today.\\n\\n" +
+    "3. SHORT VIDEO SCRIPT\\nHook: Are you looking for [solution]?\\nBody: Explain [benefit] and demonstrate [product/service].\\nCTA: Follow or contact us for details.\\n\\n" +
+    "4. WEEKLY CONTENT OUTLINE\\nMonday: Brand introduction\\nTuesday: Feature highlight\\nWednesday: Helpful tip\\nThursday: Behind-the-scenes\\nFriday: Frequently asked question\\nSaturday: Demonstration\\nSunday: Community/values post\\n\\n" +
+    "5. GRAPHIC DESIGN BRIEF\\nHeadline: [clear offer]\\nSupporting text: [short benefit]\\nVisual: mobile-friendly, readable, uncluttered, with a clear contact CTA.\\n\\n" +
+    "6. HASHTAG IDEAS\\n#SmallBusiness #BrandStory #Tips #ProductHighlight #BehindTheScenes #Community #SocialMedia #NewOffer #LearnMore #Connect\\n\\n" +
+    "Edit placeholders to match real information. Never publish invented claims, reviews, or results.";
+}
 async function getOrder(request, env) {
   const id = new URL(request.url).searchParams.get("id") || "";
   if (!/^BDH-[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid order ID." }, 400);
   const stored = await env.ORDERS?.get("order:" + id);
   if (!stored) return json({ error: "Order not found." }, 404);
   const order = JSON.parse(stored);
+  const autoReady = order.paid === true && order.kind === "digital";
   return json({
     orderId: order.orderId, productName: order.productName, amountUsd: order.amountUsd,
     status: order.status, paid: order.paid === true,
-    delivery: order.paid ? "Payment confirmed. Check your order email or contact Bella Digital Hub to arrange delivery." : "Delivery is not available until payment is confirmed."
+    deliverableUrl: autoReady ? new URL(request.url).origin + "/api/deliverable?id=" + encodeURIComponent(id) : null,
+    delivery: autoReady ? "Payment confirmed. Your template pack is ready to download." : order.paid ? "Payment confirmed. This custom service requires direct fulfillment." : "Delivery is not available until payment is confirmed."
   });
+}
+async function getDeliverable(request, env) {
+  const id = new URL(request.url).searchParams.get("id") || "";
+  if (!/^BDH-[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid order ID." }, 400);
+  const stored = await env.ORDERS?.get("order:" + id);
+  if (!stored) return json({ error: "Order not found." }, 404);
+  const order = JSON.parse(stored);
+  if (order.paid !== true || order.kind !== "digital") return json({ error: "Deliverable not available for this order." }, 403);
+  return new Response(buildTemplatePack(order), { status: 200, headers: {
+    "content-type": "text/plain; charset=utf-8",
+    "content-disposition": 'attachment; filename="bella-digital-template-pack.txt"',
+    "cache-control": "no-store"
+  }});
 }
 export default {
   async fetch(request, env) {
@@ -138,7 +168,7 @@ export default {
     if (request.method === "OPTIONS") { const origin=request.headers.get("origin")||"https://shekubellabendu91-create.github.io"; if(origin!=="https://shekubellabendu91-create.github.io"&&origin!=="https://bella-digital-hub.vercel.app"&&origin!=="https://bella-digital-hub-shekubellabendu91-4031.vercel.app") return new Response(null,{status:403}); return new Response(null,{headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"86400","vary":"Origin"}});}
     if (url.pathname === "/api/create-invoice" && request.method === "POST") return createInvoice(request, env);
     if (url.pathname === "/webhook/nowpayments" && request.method === "POST") return receiveWebhook(request, env);
-    if (url.pathname === "/api/order-status" && request.method === "GET") return getOrder(request, env);
+    if (url.pathname === "/api/order-status" && request.method === "GET") return getOrder(request, env);\n    if (url.pathname === "/api/deliverable" && request.method === "GET") return getDeliverable(request, env);
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "Bella Digital Hub payment backend" });
     return json({ error: "Not found." }, 404);
   }
