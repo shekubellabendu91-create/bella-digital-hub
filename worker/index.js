@@ -135,10 +135,13 @@ function buildTemplatePack(order) {
     "Edit placeholders to match real information. Never publish invented claims, reviews, or results.";
 }
 async function getOrder(request, env) {
+  const origin = request.headers.get("origin") || "https://shekubellabendu91-create.github.io";
+  const allowed = ["https://shekubellabendu91-create.github.io", "https://bella-digital-hub.vercel.app", "https://bella-digital-hub-shekubellabendu91-4031.vercel.app"];
+  if (!allowed.includes(origin)) return json({ error: "Origin not allowed." }, 403, origin);
   const id = new URL(request.url).searchParams.get("id") || "";
-  if (!/^BDH-[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid order ID." }, 400);
+  if (!/^BDH-[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid order ID." }, 400, origin);
   const stored = await env.ORDERS?.get("order:" + id);
-  if (!stored) return json({ error: "Order not found." }, 404);
+  if (!stored) return json({ error: "Order not found." }, 404, origin);
   const order = JSON.parse(stored);
   const autoReady = order.paid === true && order.kind === "digital";
   return json({
@@ -146,7 +149,7 @@ async function getOrder(request, env) {
     status: order.status, paid: order.paid === true,
     deliverableUrl: autoReady ? new URL(request.url).origin + "/api/deliverable?id=" + encodeURIComponent(id) : null,
     delivery: autoReady ? "Payment confirmed. Your template pack is ready to download." : order.paid ? "Payment confirmed. This custom service requires direct fulfillment." : "Delivery is not available until payment is confirmed."
-  });
+  }, 200, origin);
 }
 async function getDeliverable(request, env) {
   const id = new URL(request.url).searchParams.get("id") || "";
