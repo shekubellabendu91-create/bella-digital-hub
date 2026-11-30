@@ -1,18 +1,21 @@
 const allowed=["captions","promo","video","calendar","bio","starter","creator","business"];
-export default async function handler(req,res){
- if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).json({error:"Method not allowed"});}
- const origin=req.headers.origin;
- if(origin&&!origin.includes("bella-digital-hub"))return res.status(403).json({error:"Origin not allowed"});
- const key=process.env.AI_GATEWAY_API_KEY;
- if(!key)return res.status(503).json({error:"AI service is not configured. Add AI_GATEWAY_API_KEY in Vercel project settings."});
- const {type,business,audience,details,tone="Professional"}=req.body||{};
- if(!allowed.includes(type)||typeof business!=="string"||typeof details!=="string"||business.length>160||details.length>3000)return res.status(400).json({error:"Please provide a valid service and concise project details."});
- const system="You are Bella Digital Hub's creative production assistant. Create practical, accurate deliverables for small businesses and creators. Never invent prices, testimonials, guarantees, credentials, contact details or claims. Avoid harmful, deceptive or illegal content. Provide ready-to-use output with clear headings. For starter, include a graphic layout brief suitable for creating a social graphic, three captions, one 20-30 second vertical-video script, ten hashtags and one revision note. For creator and business packages, match the requested deliverables. Keep output polished and concise.";
- const prompt="Task type: "+type+"\nBusiness/topic: "+business+"\nAudience: "+(audience||"not specified")+"\nTone: "+tone+"\nCustomer brief: "+details+"\n\nCreate the deliverable. For starter/creator/business, structure output for easy downloading.";
- try{
- const r=await fetch("https://ai-gateway.vercel.sh/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:"openai/gpt-4.1-mini",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.7,max_tokens:2200})});
- const data=await r.json();if(!r.ok)return res.status(502).json({error:"AI generation failed. Try again later."});
- const text=data.choices?.[0]?.message?.content;if(!text)return res.status(502).json({error:"The AI returned no content."});
- return res.status(200).json({text,model:data.model||"AI Gateway",createdAt:new Date().toISOString()});
- }catch(e){return res.status(502).json({error:"Could not reach the AI service."});}
+function localDraft(type,business,audience,details,tone){
+const title=business||"Your business",who=audience||"your customers",brief=details||"Introduce your products or services";
+const captions=["Discover what "+title+" has to offer! "+brief+". Connect with us today. #"+title.replace(/\s+/g,"")+" #SmallBusiness","Looking for quality and great service? "+title+" is here for "+who+". Send us a message to learn more.","Make your next choice easy—explore "+title+" today!"];
+const script="HOOK (0–3s): Stop scrolling—here is what "+title+" offers.\nBODY (3–20s): "+brief+". Show the product/service, a close-up, and a real customer-use scene.\nCTA: Contact "+title+" to find out more.";
+const hashtags=["#"+title.replace(/\s+/g,""),"#SmallBusiness","#BusinessTips","#LocalBusiness","#ShopLocal","#SocialMedia","#QualityService","#Discover","#Customers","#Growth"];
+if(type==="starter"||type==="creator"||type==="business"){let count=type==="starter"?3:type==="creator"?10:20, scripts=type==="starter"?1:type==="creator"?3:5;return "GRAPHIC DESIGN BRIEF\nHeadline: "+title+"\nSupporting copy: "+brief+"\nVisual direction: clean, mobile-first promotional layout; clear product/service image; readable headline; contact/CTA area.\n\nCAPTIONS\n"+captions.concat(Array.from({length:Math.max(0,count-3)},(_,i)=>"Post idea "+(i+4)+": Share a useful tip, product highlight or behind-the-scenes story for "+title+"." )).join("\n\n")+"\n\nVIDEO SCRIPTS\n"+Array.from({length:scripts},(_,i)=>"Script "+(i+1)+"\n"+script).join("\n\n")+"\n\nHASHTAGS\n"+hashtags.join(" ")+"\n\n"+(type==="business"?"7-DAY CONTENT PLAN\n"+["Monday: Brand introduction","Tuesday: Product/service highlight","Wednesday: Helpful tip","Thursday: Behind-the-scenes","Friday: Customer FAQ","Saturday: Offer or feature","Sunday: Community/values"].join("\n"):"")+"\n\nRevision note: one revision round is included; review and edit before publishing.";}
+if(type==="captions")return captions.join("\n\n")+"\n\n"+hashtags.join(" ");
+if(type==="video")return script;
+if(type==="promo")return "PROMO GRAPHIC COPY\nHeadline: "+title+"\n"+brief+"\nCTA: Contact us today.\nDesign brief: mobile-friendly, bold headline, attractive product imagery and clear CTA.";
+if(type==="calendar")return "7-DAY CONTENT CALENDAR FOR "+title+"\n"+["Monday: Introduce the brand","Tuesday: Highlight a product/service","Wednesday: Educational tip","Thursday: Behind-the-scenes","Friday: FAQ","Saturday: Customer testimonial (use only a real one)","Sunday: Community post"].join("\n");
+return "BIO\n"+title+" | "+brief+" | Serving "+who+" | Contact us to learn more.";
 }
+export default async function handler(req,res){
+if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).json({error:"Method not allowed"});}
+const origin=req.headers.origin;if(origin&&!origin.includes("bella-digital-hub")&&!origin.includes("shekubellabendu91-create.github.io"))return res.status(403).json({error:"Origin not allowed"});
+const {type,business,audience,details,tone="Professional"}=req.body||{};
+if(!allowed.includes(type)||typeof business!=="string"||typeof details!=="string"||business.length>160||details.length>3000)return res.status(400).json({error:"Please provide a valid service and concise project details."});
+const key=process.env.AI_GATEWAY_API_KEY;
+if(!key)return res.status(200).json({text:localDraft(type,business,audience,details,tone),mode:"built-in generator",notice:"Built-in generation used. AI API enhancement is not configured.",createdAt:new Date().toISOString()});
+try{const r=await fetch("https://ai-gateway.vercel.sh/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:"openai/gpt-4.1-mini",messages:[{role:"system",content:"Create accurate, useful content deliverables. Never invent testimonials or facts. "+(type==="starter"?"Starter package: one graphic brief, three captions, one video script, ten hashtags, revision note.":"")},{role:"user",content:"Type: "+type+"\nBusiness: "+business+"\nAudience: "+(audience||"unspecified")+"\nTone: "+tone+"\nBrief: "+details}],temperature:.7,max_tokens:2200})});const d=await r.json();if(!r.ok)throw new Error();return res.status(200).json({text:d.choices?.[0]?.message?.content||localDraft(type,business,audience,details,tone),mode:"AI"});}catch{return res.status(200).json({text:localDraft(type,business,audience,details,tone),mode:"built-in generator",notice:"AI service unavailable; built-in generator used."});}}
