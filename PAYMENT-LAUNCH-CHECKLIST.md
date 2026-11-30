@@ -5,7 +5,7 @@ Use this checklist to finish deployment safely. The payment system is not live u
 ## Account access needed from the owner
 - [ ] Sign in to Cloudflare.
 - [ ] Confirm access to NOWPayments.
-- [ ] Generate a fresh IPN secret in NOWPayments if the previous secret may have been exposed.
+- [ ] Generate a fresh IPN secret in NOWPayments if the previous secret may have been exposed. (Important: previously pasted secrets should be treated as compromised.)
 - [ ] Store the API key and fresh IPN secret only in Cloudflare Worker Secrets.
 
 ## Deploy backend
@@ -22,7 +22,7 @@ Use this checklist to finish deployment safely. The payment system is not live u
 - [ ] Connect the website frontend to the deployed Worker URL.
 - [ ] Add customer contact/order details collection without requesting sensitive information.
 - [ ] Decide how customers receive digital files or how custom services are fulfilled.
-- [ ] Test webhook signature verification and order status updates.
+- [ ] Verify the updated webhook checks payment amount, currency, invoice identity, signature and paid-state monotonicity (code updated in GitHub; deployment still pending).\n- [ ] Test webhook signature verification and order status updates.
 - [ ] Test mobile checkout and failed/cancelled payments.
 - [ ] Publish clear terms, privacy, refund, delivery, and support information.
 - [ ] Only then announce payments as live.
