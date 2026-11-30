@@ -6,13 +6,13 @@ const CATALOG = {
   "digital-template": { name: "Digital Template Pack", amount: 10, kind: "digital" }
 };
 
-function json(data, status = 200) {
+function json(data, status = 200, origin = "https://shekubellabendu91-create.github.io") {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
-      "access-control-allow-origin": "https://shekubellabendu91-create.github.io",
+      "access-control-allow-origin": origin,
       "vary": "Origin"
     }
   });
@@ -46,15 +46,15 @@ async function verifyIpn(payload, signature, secret) {
 async function createInvoice(request, env) {
   const origin = request.headers.get("origin");
   if (origin && origin !== "https://shekubellabendu91-create.github.io" && origin !== "https://bella-digital-hub.vercel.app" && origin !== "https://bella-digital-hub-shekubellabendu91-4031.vercel.app") {
-    return json({ error: "Origin not allowed." }, 403);
+    return json({ error: "Origin not allowed." }, 403, origin);
   }
   if (!env.NOWPAYMENTS_API_KEY || !env.IPN_SECRET || !env.ORDERS) {
-    return json({ error: "Payment backend is not configured yet." }, 503);
+    return json({ error: "Payment backend is not configured yet." }, 503, origin || "https://shekubellabendu91-create.github.io");
   }
   let body;
-  try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400); }
+  try { body = await request.json(); } catch { return json({ error: "Invalid JSON." }, 400, origin || "https://shekubellabendu91-create.github.io"); }
   const product = CATALOG[body.product];
-  if (!product) return json({ error: "Choose a valid product or service." }, 400);
+  if (!product) return json({ error: "Choose a valid product or service." }, 400, origin || "https://shekubellabendu91-create.github.io");
   const orderId = "BDH-" + crypto.randomUUID();
   const workerOrigin = new URL(request.url).origin;
   const payload = {
@@ -88,7 +88,7 @@ async function createInvoice(request, env) {
     kind: product.kind, status: "waiting", invoiceId: data.id || null, createdAt: new Date().toISOString()
   };
   await env.ORDERS.put("order:" + orderId, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
-  return json({ orderId, invoiceUrl: data.invoice_url, amountUsd: product.amount });
+  return json({ orderId, invoiceUrl: data.invoice_url, amountUsd: product.amount }, 200, origin || "https://shekubellabendu91-create.github.io");
 }
 async function receiveWebhook(request, env) {
   if (!env.IPN_SECRET || !env.ORDERS) return json({ error: "Webhook is not configured." }, 503);
@@ -127,12 +127,7 @@ async function getOrder(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === "OPTIONS") return new Response(null, { headers: {
-      "access-control-allow-origin": "https://shekubellabendu91-create.github.io",
-      "access-control-allow-methods": "GET, POST, OPTIONS",
-      "access-control-allow-headers": "content-type",
-      "access-control-max-age": "86400"
-    }});
+    if (request.method === "OPTIONS") { const origin=request.headers.get("origin")||"https://shekubellabendu91-create.github.io"; if(origin!=="https://shekubellabendu91-create.github.io"&&origin!=="https://bella-digital-hub.vercel.app"&&origin!=="https://bella-digital-hub-shekubellabendu91-4031.vercel.app") return new Response(null,{status:403}); return new Response(null,{headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"86400","vary":"Origin"}});}
     if (url.pathname === "/api/create-invoice" && request.method === "POST") return createInvoice(request, env);
     if (url.pathname === "/webhook/nowpayments" && request.method === "POST") return receiveWebhook(request, env);
     if (url.pathname === "/api/order-status" && request.method === "GET") return getOrder(request, env);
