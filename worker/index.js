@@ -121,18 +121,17 @@ async function receiveWebhook(request, env) {
   return json({ ok: true });
 }
 function buildTemplatePack(order) {
-  const brand = "Your Brand";
-  return "BELLA DIGITAL HUB — DIGITAL TEMPLATE PACK\\n\\n" +
-    "1. BRAND INTRODUCTION\\nWrite a short introduction describing your business, who it serves, and the value it offers.\\n\\n" +
-    "2. SOCIAL CAPTION TEMPLATES\\n[Product highlight] Introducing [product/service]. Designed for [audience]. Message us to learn more.\\n\\n" +
-    "[Helpful tip] Here is one practical tip for [audience]: [tip]. Save this post and share it.\\n\\n" +
-    "[Behind the scenes] A little look at how we [process]. We care about [value].\\n\\n" +
-    "[FAQ] Question: [customer question]. Answer: [clear answer based on your actual service].\\n\\n" +
-    "[Call to action] Ready to learn more about [offer]? Contact us today.\\n\\n" +
-    "3. SHORT VIDEO SCRIPT\\nHook: Are you looking for [solution]?\\nBody: Explain [benefit] and demonstrate [product/service].\\nCTA: Follow or contact us for details.\\n\\n" +
-    "4. WEEKLY CONTENT OUTLINE\\nMonday: Brand introduction\\nTuesday: Feature highlight\\nWednesday: Helpful tip\\nThursday: Behind-the-scenes\\nFriday: Frequently asked question\\nSaturday: Demonstration\\nSunday: Community/values post\\n\\n" +
-    "5. GRAPHIC DESIGN BRIEF\\nHeadline: [clear offer]\\nSupporting text: [short benefit]\\nVisual: mobile-friendly, readable, uncluttered, with a clear contact CTA.\\n\\n" +
-    "6. HASHTAG IDEAS\\n#SmallBusiness #BrandStory #Tips #ProductHighlight #BehindTheScenes #Community #SocialMedia #NewOffer #LearnMore #Connect\\n\\n" +
+  return "BELLA DIGITAL HUB — DIGITAL TEMPLATE PACK\n\n" +
+    "1. BRAND INTRODUCTION\nWrite a short introduction describing your business, who it serves, and the value it offers.\n\n" +
+    "2. SOCIAL CAPTION TEMPLATES\n[Product highlight] Introducing [product/service]. Designed for [audience]. Message us to learn more.\n\n" +
+    "[Helpful tip] Here is one practical tip for [audience]: [tip]. Save this post and share it.\n\n" +
+    "[Behind the scenes] A little look at how we [process]. We care about [value].\n\n" +
+    "[FAQ] Question: [customer question]. Answer: [clear answer based on your actual service].\n\n" +
+    "[Call to action] Ready to learn more about [offer]? Contact us today.\n\n" +
+    "3. SHORT VIDEO SCRIPT\nHook: Are you looking for [solution]?\nBody: Explain [benefit] and demonstrate [product/service].\nCTA: Follow or contact us for details.\n\n" +
+    "4. WEEKLY CONTENT OUTLINE\nMonday: Brand introduction\nTuesday: Feature highlight\nWednesday: Helpful tip\nThursday: Behind-the-scenes\nFriday: Frequently asked question\nSaturday: Demonstration\nSunday: Community/values post\n\n" +
+    "5. GRAPHIC DESIGN BRIEF\nHeadline: [clear offer]\nSupporting text: [short benefit]\nVisual: mobile-friendly, readable, uncluttered, with a clear contact CTA.\n\n" +
+    "6. HASHTAG IDEAS\n#SmallBusiness #BrandStory #Tips #ProductHighlight #BehindTheScenes #Community #SocialMedia #NewOffer #LearnMore #Connect\n\n" +
     "Edit placeholders to match real information. Never publish invented claims, reviews, or results.";
 }
 async function getOrder(request, env) {
