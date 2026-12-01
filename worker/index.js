@@ -123,19 +123,43 @@ async function receiveWebhook(request, env) {
   await env.ORDERS.put("order:" + orderId, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 * 90 });
   return json({ ok: true });
 }
+function safeText(value, fallback, max = 500) {
+  const text = typeof value === "string" ? value.trim() : "";
+  return (text || fallback).replace(/[<>]/g, "").slice(0, max);
+}
 function buildTemplatePack(order) {
-  return "BELLA DIGITAL HUB — DIGITAL TEMPLATE PACK\n\n" +
-    "1. BRAND INTRODUCTION\nWrite a short introduction describing your business, who it serves, and the value it offers.\n\n" +
-    "2. SOCIAL CAPTION TEMPLATES\n[Product highlight] Introducing [product/service]. Designed for [audience]. Message us to learn more.\n\n" +
-    "[Helpful tip] Here is one practical tip for [audience]: [tip]. Save this post and share it.\n\n" +
-    "[Behind the scenes] A little look at how we [process]. We care about [value].\n\n" +
-    "[FAQ] Question: [customer question]. Answer: [clear answer based on your actual service].\n\n" +
-    "[Call to action] Ready to learn more about [offer]? Contact us today.\n\n" +
-    "3. SHORT VIDEO SCRIPT\nHook: Are you looking for [solution]?\nBody: Explain [benefit] and demonstrate [product/service].\nCTA: Follow or contact us for details.\n\n" +
-    "4. WEEKLY CONTENT OUTLINE\nMonday: Brand introduction\nTuesday: Feature highlight\nWednesday: Helpful tip\nThursday: Behind-the-scenes\nFriday: Frequently asked question\nSaturday: Demonstration\nSunday: Community/values post\n\n" +
-    "5. GRAPHIC DESIGN BRIEF\nHeadline: [clear offer]\nSupporting text: [short benefit]\nVisual: mobile-friendly, readable, uncluttered, with a clear contact CTA.\n\n" +
-    "6. HASHTAG IDEAS\n#SmallBusiness #BrandStory #Tips #ProductHighlight #BehindTheScenes #Community #SocialMedia #NewOffer #LearnMore #Connect\n\n" +
-    "Edit placeholders to match real information. Never publish invented claims, reviews, or results.";
+  const business = safeText(order.business, "Your business or project", 120);
+  const audience = safeText(order.audience, "your target customers", 120);
+  const details = safeText(order.details, "Describe your real offer, value, and next step.", 1000);
+  const product = order.product;
+  const captions = [
+    "Introducing " + business + ": " + details + " Learn more and contact us today.",
+    "A helpful tip for " + audience + ": explain one practical tip connected to " + business + ". Save this for later.",
+    "Frequently asked: what makes " + business + " useful? Explain the real benefits and how to get started.",
+    "Behind the scenes: show how " + business + " works, with a clear and honest explanation.",
+    "Ready to explore " + business + "? Tell us what you need and we'll help you take the next step."
+  ];
+  const scripts = [
+    "HOOK: Have you been looking for a practical way to " + details + "?\nBODY: Introduce " + business + ", explain one benefit for " + audience + ", and show a real example.\nCTA: Follow or contact us to learn more.",
+    "HOOK: Here is one thing " + audience + " should know.\nBODY: Share one useful fact or tip about " + business + ".\nCTA: Save this video and share it with someone who needs it."
+  ];
+  let out = "BELLA DIGITAL HUB — " + safeText(order.productName, "CUSTOM DIGITAL PACK", 100).toUpperCase() + "\n\n";
+  out += "BUSINESS / PROJECT: " + business + "\nTARGET AUDIENCE: " + audience + "\nBRIEF: " + details + "\n\n";
+  if (product === "short-video") {
+    out += "VIDEO SCRIPT 1\n" + scripts[0] + "\n\nVIDEO SCRIPT 2\n" + scripts[1] + "\n\nVIDEO CAPTION\n" + captions[0] + "\n\nSHOT IDEAS\n- Opening close-up or bold text hook\n- Demonstrate or explain the offer\n- Add readable captions\n- End with a clear CTA";
+  } else if (product === "promo-design") {
+    out += "PROMOTIONAL GRAPHIC COPY\nHEADLINE: " + business + "\nSUPPORTING TEXT: " + details + "\nCTA: Contact us today\n\nDESIGN GUIDANCE\n- Strong headline and one key message\n- Readable typography and contrast\n- Simple visual related to the offer\n- Include accurate contact details only\n\nSOCIAL CAPTION\n" + captions[0];
+  } else if (product === "digital-template") {
+    out += "EDITABLE CONTENT PLANNING TEMPLATE\n\n7-DAY PLAN\nMonday: Brand introduction\nTuesday: Offer or feature\nWednesday: Helpful tip\nThursday: FAQ\nFriday: Behind-the-scenes\nSaturday: Demonstration\nSunday: Community and values\n\nCAPTION TEMPLATE\n" + captions.join("\n\n") + "\n\nCHECKLIST\n- Verify facts and prices\n- Add real contact details\n- Review spelling\n- Confirm permission for any images";
+  } else {
+    const scale = product === "business-pack" ? 20 : product === "creator-pack" ? 10 : 3;
+    out += "CONTENT CAPTIONS\n" + captions.map((c,i)=> (i+1)+". "+c).join("\n\n") + "\n\n";
+    out += "VIDEO SCRIPT\n" + scripts[0] + "\n\n";
+    out += "CONTENT CALENDAR\nMonday: Brand introduction\nTuesday: Offer highlight\nWednesday: Helpful tip\nThursday: FAQ\nFriday: Demonstration\nSaturday: Behind the scenes\nSunday: Community post\n\n";
+    out += "GRAPHIC IDEAS\n" + Array.from({length:Math.min(scale,10)},(_,i)=> (i+1)+". "+["Offer announcement","Customer FAQ","Product feature","Helpful tip","Behind the scenes","Brand story","Call to action","How it works","Common mistake","Weekly recap"][i]).join("\n");
+  }
+  out += "\n\nHASHTAG IDEAS\n#SmallBusiness #ContentCreator #SocialMedia #BrandStory #Tips #Community #Promotion\n\nReview factual details and avoid publishing invented testimonials, claims, or results.";
+  return out;
 }
 async function getOrder(request, env) {
   const origin = request.headers.get("origin") || "https://shekubellabendu91-create.github.io";
