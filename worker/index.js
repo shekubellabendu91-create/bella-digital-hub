@@ -1,9 +1,12 @@
 const CATALOG = {
-  "content-pack": { name: "Social Media Content Pack", amount: 10, kind: "custom" },
-  "promo-design": { name: "Promotional Design", amount: 10, kind: "custom" },
-  "short-video": { name: "Short-Video Support", amount: 10, kind: "custom" },
+  "content-pack": { name: "Social Media Content Pack", amount: 10, kind: "digital" },
+  "promo-design": { name: "Promotional Design", amount: 10, kind: "digital" },
+  "short-video": { name: "Short-Video Support", amount: 10, kind: "digital" },
   "website-basic": { name: "Simple Website Project Deposit", amount: 25, kind: "custom" },
-  "digital-template": { name: "Digital Template Pack", amount: 10, kind: "digital" }
+  "digital-template": { name: "Digital Template Pack", amount: 10, kind: "digital" },
+  "starter-pack": { name: "Content Starter", amount: 10, kind: "digital" },
+  "creator-pack": { name: "Creator Pack", amount: 25, kind: "digital" },
+  "business-pack": { name: "Business Pack", amount: 50, kind: "digital" }
 };
 
 function json(data, status = 200, origin = "https://shekubellabendu91-create.github.io") {
