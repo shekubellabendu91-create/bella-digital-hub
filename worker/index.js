@@ -197,7 +197,8 @@ export default {
     if (request.method === "OPTIONS") { const origin=request.headers.get("origin")||"https://shekubellabendu91-create.github.io"; if(origin!=="https://shekubellabendu91-create.github.io"&&origin!=="https://bella-digital-hub.vercel.app"&&origin!=="https://bella-digital-hub-shekubellabendu91-4031.vercel.app") return new Response(null,{status:403}); return new Response(null,{headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"86400","vary":"Origin"}});}
     if (url.pathname === "/api/create-invoice" && request.method === "POST") return createInvoice(request, env);
     if (url.pathname === "/webhook/nowpayments" && request.method === "POST") return receiveWebhook(request, env);
-    if (url.pathname === "/api/order-status" && request.method === "GET") return getOrder(request, env);\n    if (url.pathname === "/api/deliverable" && request.method === "GET") return getDeliverable(request, env);
+    if (url.pathname === "/api/order-status" && request.method === "GET") return getOrder(request, env);
+    if (url.pathname === "/api/deliverable" && request.method === "GET") return getDeliverable(request, env);
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "Bella Digital Hub payment backend" });
     return json({ error: "Not found." }, 404);
   }
