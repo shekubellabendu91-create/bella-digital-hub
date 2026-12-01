@@ -6,7 +6,8 @@ const CATALOG = {
   "digital-template": { name: "Digital Template Pack", amount: 10, kind: "digital" },
   "starter-pack": { name: "Content Starter", amount: 10, kind: "digital" },
   "creator-pack": { name: "Creator Pack", amount: 25, kind: "digital" },
-  "business-pack": { name: "Business Pack", amount: 50, kind: "digital" }
+  "business-pack": { name: "Business Pack", amount: 50, kind: "digital" },
+  "quick-pack": { name: "Quick Content Pack", amount: 5, kind: "digital" }
 };
 
 function json(data, status = 200, origin = "https://shekubellabendu91-create.github.io") {
@@ -93,6 +94,52 @@ async function createInvoice(request, env) {
   await env.ORDERS.put("order:" + orderId, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
   return json({ orderId, invoiceUrl: data.invoice_url, amountUsd: product.amount }, 200, origin || "https://shekubellabendu91-create.github.io");
 }
+
+async function createNakoInvoice(request, env) {
+  const origin=request.headers.get("origin")||"";
+  const allowed=["https://shekubellabendu91-create.github.io","https://bella-digital-hub.vercel.app","https://bella-digital-hub-shekubellabendu91-4031.vercel.app"];
+  if(origin&&!allowed.includes(origin)) return json({error:"Origin not allowed."},403,origin);
+  if(!env.NAKOPAY_API_KEY||!env.ORDERS) return json({error:"NakoPay is not configured. Merchant API credentials must be added securely in Cloudflare."},503,origin||allowed[0]);
+  let body; try{body=await request.json()}catch{return json({error:"Invalid JSON."},400,origin||allowed[0])}
+  const product=CATALOG[body.product]; if(!product)return json({error:"Invalid product."},400,origin||allowed[0]);
+  const orderId="BDH-"+crypto.randomUUID(), workerOrigin=new URL(request.url).origin;
+  const payload={amount:product.amount.toFixed(2),currency:"USD",description:"Bella Digital Hub - "+product.name,metadata:{order_id:orderId,product:body.product}};
+  const response=await fetch("https://api.nakopay.com/v1/invoices-create",{method:"POST",headers:{Authorization:"Bearer "+env.NAKOPAY_API_KEY,"Content-Type":"application/json","Idempotency-Key":orderId},body:JSON.stringify(payload)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.checkout_url)return json({error:"NakoPay invoice creation failed.",providerStatus:response.status,providerMessage:String(data.message||data.error||"No diagnostic returned.").slice(0,250)},502,origin||allowed[0]);
+  const order={orderId,product:body.product,productName:product.name,amountUsd:product.amount,kind:product.kind,business:typeof body.business==="string"?body.business.trim().slice(0,120):"",audience:typeof body.audience==="string"?body.audience.trim().slice(0,120):"",details:typeof body.details==="string"?body.details.trim().slice(0,1000):"",status:"waiting",currency:"USD",invoiceId:data.id||null,provider:"nakopay",createdAt:new Date().toISOString()};
+  await env.ORDERS.put("order:"+orderId,JSON.stringify(order),{expirationTtl:60*60*24*90});
+  return json({orderId,invoiceUrl:data.checkout_url,amountUsd:product.amount},200,origin||allowed[0]);
+}
+async function verifyNakoSignature(raw,header,secret){
+  if(!header||!secret)return false;
+  const parts=header.split(",").map(x=>x.trim()),t=parts.find(x=>x.startsWith("t="))?.slice(2),values=parts.filter(x=>x.startsWith("v1=")).map(x=>x.slice(3));
+  if(!t||!values.length||!/^\d+$/.test(t)||Math.abs(Date.now()/1000-Number(t))>300)return false;
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const sig=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(t+"."+raw));
+  const expected=[...new Uint8Array(sig)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  return values.some(v=>constantTimeEqual(v.toLowerCase(),expected));
+}
+async function receiveNakoWebhook(request,env){
+  if(!env.NAKOPAY_WEBHOOK_SECRET||!env.ORDERS)return json({error:"Webhook not configured."},503);
+  const raw=await request.text(),header=request.headers.get("x-nakopay-signature")||"";
+  if(!(await verifyNakoSignature(raw,header,env.NAKOPAY_WEBHOOK_SECRET)))return json({error:"Invalid webhook signature."},401);
+  let event;try{event=JSON.parse(raw)}catch{return json({error:"Invalid JSON."},400)}
+  if(event.type!=="invoice.paid")return json({ok:true});
+  if(event.livemode!==true)return json({ok:true,testEventIgnored:true});
+  const invoice=event.data?.object||{},orderId=invoice.metadata?.order_id;
+  if(typeof orderId!=="string"||!orderId.startsWith("BDH-"))return json({ok:true});
+  const stored=await env.ORDERS.get("order:"+orderId);if(!stored)return json({ok:true});
+  const order=JSON.parse(stored);
+  if(order.provider!=="nakopay"||order.paid===true)return json({ok:true});
+  if(String(invoice.currency||"").toUpperCase()!=="USD"||Math.abs(Number(invoice.amount)-Number(order.amountUsd))>0.000001||invoice.status!=="paid")return json({error:"Invoice amount or currency mismatch."},400);
+  if(order.invoiceId&&invoice.id&&String(order.invoiceId)!==String(invoice.id))return json({error:"Invoice ID mismatch."},400);
+  order.status="paid";order.paid=true;order.paymentId=invoice.id||null;order.paidVia=invoice.paid_via||"crypto";order.updatedAt=new Date().toISOString();
+  await env.ORDERS.put("order:"+orderId,JSON.stringify(order),{expirationTtl:60*60*24*90});
+  if(event.id)await env.ORDERS.put("nakopay-event:"+event.id,"1",{expirationTtl:60*60*24*90});
+  return json({ok:true});
+}
+
 async function receiveWebhook(request, env) {
   if (!env.IPN_SECRET || !env.ORDERS) return json({ error: "Webhook is not configured." }, 503);
   let payload;
@@ -196,6 +243,8 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") { const origin=request.headers.get("origin")||"https://shekubellabendu91-create.github.io"; if(origin!=="https://shekubellabendu91-create.github.io"&&origin!=="https://bella-digital-hub.vercel.app"&&origin!=="https://bella-digital-hub-shekubellabendu91-4031.vercel.app") return new Response(null,{status:403}); return new Response(null,{headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"86400","vary":"Origin"}});}
     if (url.pathname === "/api/create-invoice" && request.method === "POST") return createInvoice(request, env);
+    if (url.pathname === "/api/nakopay/create-invoice" && request.method === "POST") return createNakoInvoice(request, env);
+    if (url.pathname === "/webhook/nakopay" && request.method === "POST") return receiveNakoWebhook(request, env);
     if (url.pathname === "/webhook/nowpayments" && request.method === "POST") return receiveWebhook(request, env);
     if (url.pathname === "/api/order-status" && request.method === "GET") return getOrder(request, env);
     if (url.pathname === "/api/deliverable" && request.method === "GET") return getDeliverable(request, env);
