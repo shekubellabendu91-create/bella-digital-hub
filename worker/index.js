@@ -88,7 +88,7 @@ async function createInvoice(request, env) {
   }
   const record = {
     orderId, product: body.product, productName: product.name, amountUsd: product.amount,
-    kind: product.kind, status: "waiting", currency: "USD", invoiceId: data.id || null, createdAt: new Date().toISOString()
+    kind: product.kind, business: typeof body.business === "string" ? body.business.trim().slice(0,120) : "", audience: typeof body.audience === "string" ? body.audience.trim().slice(0,120) : "", details: typeof body.details === "string" ? body.details.trim().slice(0,1000) : "", status: "waiting", currency: "USD", invoiceId: data.id || null, createdAt: new Date().toISOString()
   };
   await env.ORDERS.put("order:" + orderId, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
   return json({ orderId, invoiceUrl: data.invoice_url, amountUsd: product.amount }, 200, origin || "https://shekubellabendu91-create.github.io");
