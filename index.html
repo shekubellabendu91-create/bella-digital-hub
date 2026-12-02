@@ -102,20 +102,52 @@ if(paymentForm){
   }
  });
 }
+
 const checkOrderButton=document.getElementById('checkOrderButton');
 if(checkOrderButton){checkOrderButton.addEventListener('click',async()=>{
- const id=document.getElementById('orderCheckId').value.trim(), box=document.getElementById('orderCheckResult');
+ const id=document.getElementById('orderCheckId').value.trim(),box=document.getElementById('orderCheckResult');
  box.style.display='block';box.textContent='Checking order…';
  if(!id){box.textContent='Enter your order reference.';return;}
  try{
   const base='https://bella-digital-hub.shekubellabendu91.workers.dev';
-  const r=await fetch(base+'/api/order-status?id='+encodeURIComponent(id));const d=await r.json();
+  const r=await fetch(base+'/api/order-status?id='+encodeURIComponent(id));
+  const d=await r.json();
   if(!r.ok)throw new Error(d.error||'Could not find this order.');
-  box.textContent='Order: '+d.orderId+'\\nProduct: '+d.productName+'\\nAmount: 
-document.getElementById('studioForm').addEventListener('submit',async function(e){e.preventDefault();const type=document.getElementById('studioService').value,tone=document.getElementById('studioTone').value,biz=document.getElementById('studioBusiness').value.trim(),aud=document.getElementById('studioAudience').value.trim()||'your target customers',details=document.getElementById('studioDetails').value.trim();const result=document.getElementById('studioResult');result.textContent='Generating your draft with AI…';result.style.display='block';document.getElementById('studioActions').style.display='none';try{const r=await fetch('/api/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type,business:biz,audience:aud,details,tone})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Generation failed');studioDraft='BELLA DIGITAL HUB — AI GENERATED DELIVERABLE\\nBusiness/topic: '+biz+'\\nAudience: '+aud+'\\nTone: '+tone+'\\n\\n'+d.text+'\\n\\nReview all facts and claims before publishing.';result.textContent=studioDraft;document.getElementById('studioActions').style.display='flex';}catch(err){result.textContent=(err&&err.message)||'AI generation is temporarily unavailable.';}});document.getElementById('downloadStudio').addEventListener('click',function(){if(!studioDraft)return;const blob=new Blob([studioDraft],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='bella-digital-hub-draft.txt';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);});
+  box.textContent='Order: '+d.orderId+'\\nProduct: '+d.productName+'\\nAmount: $'+d.amountUsd+'\\nStatus: '+d.status+'\\n'+d.delivery;
+  if(d.deliverableUrl){
+   const a=document.createElement('a');a.className='btn primary';a.href=d.deliverableUrl;a.textContent='Download your paid digital pack';a.style.marginTop='12px';box.appendChild(document.createElement('br'));box.appendChild(a);
+  }
+ }catch(err){box.textContent=err.message||'Could not check this order. Please verify the reference and try again.';}
+});}
+let studioDraft='';
+document.getElementById('studioForm').addEventListener('submit',function(e){
+ e.preventDefault();
+ const type=document.getElementById('studioService').value;
+ const tone=document.getElementById('studioTone').value;
+ const biz=document.getElementById('studioBusiness').value.trim();
+ const aud=document.getElementById('studioAudience').value.trim()||'your target customers';
+ const details=document.getElementById('studioDetails').value.trim();
+ const result=document.getElementById('studioResult');
+ const topic=details.replace(/[<>]/g,'').slice(0,700);
+ const captions=[
+  'Meet '+biz+' — '+topic+' Learn more and get in touch today.',
+  'Looking for help with '+topic+'? '+biz+' is here to help '+aud+'. Send us a message to learn more.',
+  'A quick tip for '+aud+': share one useful fact about '+biz+' and explain how it helps. Save this post for later.',
+  'Here is what to know about '+biz+': '+topic+' Have a question? Contact us.',
+  'Ready for the next step? Discover what '+biz+' can offer. Message us for details.'
+ ];
+ let output='BELLA DIGITAL HUB — CONTENT DRAFT\\nBusiness/topic: '+biz+'\\nAudience: '+aud+'\\nTone: '+tone+'\\nBrief: '+topic+'\\n\\n';
+ if(type==='captions') output+='SOCIAL MEDIA CAPTIONS\\n'+captions.map((x,i)=>(i+1)+'. '+x).join('\\n\\n');
+ else if(type==='promo') output+='PROMOTIONAL FLYER COPY\\nHEADLINE: '+biz+'\\nSUBHEADING: '+topic+'\\nBENEFIT: Explain one real benefit for '+aud+'.\\nCALL TO ACTION: Contact us today for details.\\n\\nDESIGN NOTES\\n- Use one clear headline and a readable font.\\n- Add a relevant image and accurate contact details.\\n- Keep enough contrast and empty space.';
+ else if(type==='video') output+='SHORT-VIDEO SCRIPT\\nHOOK (0–3 sec): Do you need help with '+topic+'?\\nBODY (3–20 sec): Introduce '+biz+', explain the service or offer clearly, and show one real example for '+aud+'.\\nCTA (last 3 sec): Follow or contact '+biz+' to learn more.\\n\\nCAPTION\\n'+captions[0];
+ else if(type==='calendar') output+='7-DAY CONTENT PLAN\\nMonday: Introduce '+biz+'.\\nTuesday: Explain the offer: '+topic+'.\\nWednesday: Share one helpful tip for '+aud+'.\\nThursday: Answer a common customer question.\\nFriday: Show how the service or product works.\\nSaturday: Share a behind-the-scenes update.\\nSunday: Invite questions and feedback.';
+ else output+='BUSINESS BIO\\n'+biz+' helps '+aud+' with '+topic+'. We focus on clear communication, useful service, and practical solutions. Contact us to learn more about available options.';
+ output+='\\n\\nReview every fact, price, claim, and contact detail before publishing. This is a template-based draft, not an AI-generated or verified business claim.';
+ studioDraft=output;result.textContent=output;result.style.display='block';document.getElementById('studioActions').style.display='flex';
+});
+document.getElementById('downloadStudio').addEventListener('click',function(){if(!studioDraft)return;const blob=new Blob([studioDraft],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='bella-digital-hub-draft.txt';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);});
 document.getElementById('copyStudio').addEventListener('click',async function(){if(!studioDraft)return;try{await navigator.clipboard.writeText(studioDraft);this.textContent='Copied ✓';setTimeout(()=>this.textContent='Copy draft',1800);}catch(e){const area=document.createElement('textarea');area.value=studioDraft;document.body.appendChild(area);area.select();document.execCommand('copy');area.remove();this.textContent='Copied ✓';setTimeout(()=>this.textContent='Copy draft',1800);}});
 document.getElementById('clearStudio').addEventListener('click',function(){document.getElementById('studioForm').reset();document.getElementById('studioResult').style.display='none';document.getElementById('studioActions').style.display='none';studioDraft='';});
-
 document.getElementById('planForm').addEventListener('submit',function(e){e.preventDefault();const goal=document.getElementById('goal').value,time=document.getElementById('time').value,idea=document.getElementById('idea').value.trim();const actions={'Make social media content':['Choose one audience and one message.','Draft a hook, three useful points, and a clear call to action.','Review the text and prepare one post to publish.'],'Offer a digital service':['Choose one specific service and what is included.','Create one sample to show your skill.','Contact a few relevant potential clients with a personal, respectful message.'],'Create a digital product':['Choose one problem and one target customer.','Draft a useful original checklist, template, or guide.','Test it with someone and check platform fees and payout availability before listing.'],'Build a simple website':['Write the purpose and main call to action.','Prepare a headline, short description, and contact details.','Test the page on a phone and check every button and link.']};const result=document.getElementById('result');result.textContent='YOUR ACTION PLAN\nGoal: '+goal+'\nTime: '+time+'\nIdea: '+(idea||'Choose one specific task to begin.')+'\n\nNEXT STEPS\n• '+actions[goal].join('\n• ')+'\n\nKeep the first task small enough to finish. Income is not guaranteed.';result.style.display='block';result.scrollIntoView({behavior:'smooth',block:'nearest'});});
 document.querySelectorAll('[data-service],[data-package]').forEach(function(link){link.addEventListener('click',function(){const selected=this.dataset.service||this.dataset.package;const select=document.getElementById('service');const match=Array.from(select.options).find(o=>selected.toLowerCase().includes(o.text.toLowerCase())||o.text.toLowerCase().includes(selected.toLowerCase()));if(match)select.value=match.value;document.getElementById('details').value='I am interested in: '+selected+'. Please let me know the scope, delivery time, and final price.';});});
 document.getElementById('enquiryForm').addEventListener('submit',function(e){e.preventDefault();const get=id=>document.getElementById(id).value.trim();const subject=encodeURIComponent('Bella Digital Hub Project Enquiry - '+get('service'));const body=encodeURIComponent('Hello Bella Digital Hub,\n\nI would like to enquire about a project.\n\nName/business: '+get('name')+'\nService: '+get('service')+'\nBudget: '+get('budget')+'\nPreferred deadline: '+(get('deadline')||'Flexible / to discuss')+'\n\nProject details:\n'+get('details')+'\n\nPlease let me know the next steps.\n\nThank you.');window.location.href='mailto:shekubellabendu91@gmail.com?subject='+subject+'&body='+body;});
@@ -133,7 +165,7 @@ document.getElementById('enquiryForm').addEventListener('submit',function(e){e.p
  signOut.onclick=async()=>{await sb.auth.signOut();result.textContent='Signed out.';await refresh();};
  sb.auth.onAuthStateChange(()=>refresh());
  window.__bdhSupabase=sb;window.__bdhRefreshOrders=refresh;
- }catch(e){status.textContent='Account dashboard could not initialize. Supabase setup is still required.';}
+ }catch(e){status.textContent='Customer accounts are not connected yet. Please use the project enquiry form or email while account sign-in is being configured.';document.getElementById('accountSignUp').disabled=true;document.getElementById('accountSignIn').disabled=true;}
 })();
-document.getElementById('supportForm').addEventListener('submit',async e=>{e.preventDefault();const out=document.getElementById('supportResult'),q=document.getElementById('supportQuestion').value.trim();out.textContent='Getting an answer…';out.style.display='block';try{const r=await fetch('/api/support',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:q})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Support unavailable');out.textContent=d.answer;}catch(err){out.textContent=err.message||'Support is unavailable. Please contact Bella Digital Hub by email.';}});
+document.getElementById('supportForm').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('supportQuestion').value.trim();const subject=encodeURIComponent('Bella Digital Hub Support Question');const body=encodeURIComponent('Hello Bella Digital Hub,\\n\\nI have a question: \\n'+q+'\\n\\nThank you.');window.location.href='mailto:shekubellabendu91@gmail.com?subject='+subject+'&body='+body;});
 </script></body></html>
