@@ -153,19 +153,11 @@ document.querySelectorAll('[data-service],[data-package]').forEach(function(link
 document.getElementById('enquiryForm').addEventListener('submit',function(e){e.preventDefault();const get=id=>document.getElementById(id).value.trim();const subject=encodeURIComponent('Bella Digital Hub Project Enquiry - '+get('service'));const body=encodeURIComponent('Hello Bella Digital Hub,\n\nI would like to enquire about a project.\n\nName/business: '+get('name')+'\nService: '+get('service')+'\nBudget: '+get('budget')+'\nPreferred deadline: '+(get('deadline')||'Flexible / to discuss')+'\n\nProject details:\n'+get('details')+'\n\nPlease let me know the next steps.\n\nThank you.');window.location.href='mailto:shekubellabendu91@gmail.com?subject='+subject+'&body='+body;});
 </script>
 <script>
-(async()=>{
- const status=document.getElementById('accountStatus'),result=document.getElementById('accountResult'),list=document.getElementById('ordersList'),signOut=document.getElementById('accountSignOut');
- let sb=null,user=null;
- try{const cfg=await fetch('/api/config').then(r=>r.json());if(!cfg.configured){status.textContent='Account dashboard is ready, but Supabase connection keys are not configured in Vercel yet.';return;}
- const mod=await import('https://esm.sh/@supabase/supabase-js@2');sb=mod.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
- const refresh=async()=>{const {data}=await sb.auth.getUser();user=data.user||null;status.textContent=user?'Signed in as '+user.email:'You are not signed in.';signOut.style.display=user?'inline-flex':'none';if(user){const {data:orders,error:orderError}=await sb.from('bdh_orders').select('id,package_name,amount_usd,payment_status,deliverable,created_at').order('created_at',{ascending:false});list.innerHTML='';if(orderError){list.textContent='Could not load orders: '+orderError.message;return;}(orders||[]).forEach(o=>{const card=document.createElement('div');card.style.cssText='border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0';const title=document.createElement('strong');title.textContent=o.package_name||'Order';const details=document.createElement('p');details.textContent='}else list.textContent='Sign in to see your saved orders.';};
- await refresh();
- document.getElementById('accountSignUp').onclick=async()=>{result.textContent='';const email=document.getElementById('accountEmail').value.trim(),password=document.getElementById('accountPassword').value;if(password.length<8){result.textContent='Use a password with at least 8 characters.';return;}const {error}=await sb.auth.signUp({email,password});result.textContent=error?error.message:'Account created. Check your email if confirmation is required.';await refresh();};
- document.getElementById('accountSignIn').onclick=async()=>{result.textContent='';const {error}=await sb.auth.signInWithPassword({email:document.getElementById('accountEmail').value.trim(),password:document.getElementById('accountPassword').value});result.textContent=error?error.message:'Signed in.';await refresh();};
- signOut.onclick=async()=>{await sb.auth.signOut();result.textContent='Signed out.';await refresh();};
- sb.auth.onAuthStateChange(()=>refresh());
- window.__bdhSupabase=sb;window.__bdhRefreshOrders=refresh;
- }catch(e){status.textContent='Customer accounts are not connected yet. Please use the project enquiry form or email while account sign-in is being configured.';document.getElementById('accountSignUp').disabled=true;document.getElementById('accountSignIn').disabled=true;}
+(()=>{
+ const status=document.getElementById('accountStatus');
+ status.textContent='Customer accounts and saved order history are not active yet because a dedicated database and authentication service have not been connected. Use the project enquiry form or email for orders and support.';
+ ['accountSignUp','accountSignIn','accountSignOut'].forEach(id=>{const button=document.getElementById(id);if(button){button.disabled=true;button.title='Customer account sign-in is not connected yet.';}});
 })();
+;
 document.getElementById('supportForm').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('supportQuestion').value.trim();const subject=encodeURIComponent('Bella Digital Hub Support Question');const body=encodeURIComponent('Hello Bella Digital Hub,\\n\\nI have a question: \\n'+q+'\\n\\nThank you.');window.location.href='mailto:shekubellabendu91@gmail.com?subject='+subject+'&body='+body;});
 </script></body></html>
