@@ -240,7 +240,7 @@ async function getDeliverable(request, env) {
 }
 
 const ALLOWED_ORIGINS = ["https://shekubellabendu91-create.github.io","https://bella-digital-hub.vercel.app","https://bella-digital-hub-shekubellabendu91-4031.vercel.app"];
-function cleanLeadText(value,max){return typeof value==="string"?value.trim().replace(/[<>\\u0000-\\u001f]/g," ").replace(/\\s+/g," ").slice(0,max):"";}
+function cleanLeadText(value,max){return typeof value==="string"?value.trim().replace(/[<>\u0000-\u001f]/g," ").replace(/\s+/g," ").slice(0,max):"";}
 async function submitEnquiry(request,env){
   const origin=request.headers.get("origin")||"";
   if(origin&&!ALLOWED_ORIGINS.includes(origin))return json({error:"Origin not allowed."},403,origin);
@@ -271,7 +271,7 @@ async function adminLeads(request,env){
   if(request.method==="POST"){
     let body;try{body=await request.json()}catch{return json({error:"Invalid JSON."},400);}
     const id=typeof body.id==="string"?body.id:"",status=typeof body.status==="string"?body.status:"";
-    if(!/^lead:\\d{13}:[0-9a-f-]{36}$/i.test(id)||!["new","contacted","closed"].includes(status))return json({error:"Invalid lead update."},400);
+    if(!/^lead:\d{13}:[0-9a-f-]{36}$/i.test(id)||!["new","contacted","closed"].includes(status))return json({error:"Invalid lead update."},400);
     const raw=await env.ORDERS.get(id);if(!raw)return json({error:"Enquiry not found."},404);
     const lead=JSON.parse(raw);lead.status=status;lead.updatedAt=new Date().toISOString();
     await env.ORDERS.put(id,JSON.stringify(lead),{expirationTtl:60*60*24*365});
