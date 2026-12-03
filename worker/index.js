@@ -238,10 +238,68 @@ async function getDeliverable(request, env) {
     "cache-control": "no-store"
   }});
 }
+
+const ALLOWED_ORIGINS = ["https://shekubellabendu91-create.github.io","https://bella-digital-hub.vercel.app","https://bella-digital-hub-shekubellabendu91-4031.vercel.app"];
+function cleanLeadText(value,max){return typeof value==="string"?value.trim().replace(/[<>\\u0000-\\u001f]/g," ").replace(/\\s+/g," ").slice(0,max):"";}
+async function submitEnquiry(request,env){
+  const origin=request.headers.get("origin")||"";
+  if(origin&&!ALLOWED_ORIGINS.includes(origin))return json({error:"Origin not allowed."},403,origin);
+  if(!env.ORDERS)return json({error:"Enquiry storage is temporarily unavailable."},503,origin||ALLOWED_ORIGINS[1]);
+  let body;try{body=await request.json()}catch{return json({error:"Invalid form submission."},400,origin||ALLOWED_ORIGINS[1]);}
+  if(cleanLeadText(body.companyWebsite,200))return json({ok:true});
+  const name=cleanLeadText(body.name,100),contact=cleanLeadText(body.contact,120),service=cleanLeadText(body.service,100),budget=cleanLeadText(body.budget,60),deadline=cleanLeadText(body.deadline,120),details=cleanLeadText(body.details,1500);
+  if(name.length<2||contact.length<5||service.length<2||details.length<15)return json({error:"Please provide your name, a contact method, service, and at least 15 characters of project details."},400,origin||ALLOWED_ORIGINS[1]);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
+  const ipHash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24);
+  const rateKey="lead-rate:"+ipHash,prior=Number(await env.ORDERS.get(rateKey)||"0");
+  if(prior>=4)return json({error:"To protect the enquiry form, please try again in about an hour."},429,origin||ALLOWED_ORIGINS[1]);
+  await env.ORDERS.put(rateKey,String(prior+1),{expirationTtl:3600});
+  const createdAt=new Date().toISOString(),id="lead:"+Date.now().toString().padStart(13,"0")+":"+crypto.randomUUID();
+  const lead={id,name,contact,service,budget:budget||"Not specified",deadline:deadline||"Flexible / to discuss",details,createdAt,status:"new"};
+  await env.ORDERS.put(id,JSON.stringify(lead),{expirationTtl:60*60*24*365});
+  return json({ok:true,message:"Thank you. Your enquiry has been saved. Bella Digital Hub will contact you using the details you provided."},201,origin||ALLOWED_ORIGINS[1]);
+}
+async function adminLeads(request,env){
+  if(!env.ORDERS)return json({error:"Storage unavailable."},503);
+  if(request.method==="GET"){
+    const listed=await env.ORDERS.list({prefix:"lead:",limit:1000});
+    const leads=await Promise.all(listed.keys.map(async item=>{const raw=await env.ORDERS.get(item.name);if(!raw)return null;try{return JSON.parse(raw)}catch{return null;}}));
+    leads.sort((a,b)=>(b?.createdAt||"").localeCompare(a?.createdAt||""));
+    return json({leads:leads.filter(Boolean)});
+  }
+  if(request.method==="POST"){
+    let body;try{body=await request.json()}catch{return json({error:"Invalid JSON."},400);}
+    const id=typeof body.id==="string"?body.id:"",status=typeof body.status==="string"?body.status:"";
+    if(!/^lead:\\d{13}:[0-9a-f-]{36}$/i.test(id)||!["new","contacted","closed"].includes(status))return json({error:"Invalid lead update."},400);
+    const raw=await env.ORDERS.get(id);if(!raw)return json({error:"Enquiry not found."},404);
+    const lead=JSON.parse(raw);lead.status=status;lead.updatedAt=new Date().toISOString();
+    await env.ORDERS.put(id,JSON.stringify(lead),{expirationTtl:60*60*24*365});
+    return json({ok:true,lead});
+  }
+  return json({error:"Method not allowed."},405);
+}
+function adminDashboard(){
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Bella Digital Hub · Private Enquiry Inbox</title><style>
+  *{box-sizing:border-box}body{margin:0;background:#f7f5fc;color:#19152b;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:1050px;margin:auto;padding:28px 18px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-size:21px;font-weight:900}.sub{color:#6b667a}.btn,select{border:1px solid #ddd5ed;border-radius:10px;padding:9px 12px;background:#fff;color:#19152b;font:inherit}.btn{cursor:pointer;font-weight:750}.btn.primary{background:#6841d9;color:white;border-color:#6841d9}.stats{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.stat,.lead{background:white;border:1px solid #e8e2f4;border-radius:15px;padding:16px}.stat strong{font-size:24px;display:block}.list{display:grid;gap:12px}.leadhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.lead h2{font-size:18px;margin:0}.meta{color:#6b667a;font-size:13px;margin:5px 0 12px}.details{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.empty{padding:30px;text-align:center;color:#6b667a;background:#fff;border:1px dashed #d9d0e9;border-radius:15px}.error{color:#a32626}.pill{font-size:12px;font-weight:800;padding:3px 9px;border-radius:20px;background:#eee7ff;color:#4d2bb4}@media(max-width:600px){.wrap{padding:18px 12px}.lead{padding:13px}}
+  </style></head><body><main class="wrap"><div class="top"><div><div class="brand">Bella Digital Hub · Enquiry Inbox</div><div class="sub">Private admin area · Customer enquiries are stored securely</div></div><button class="btn" id="refresh">Refresh inbox ↻</button></div><div id="status" class="sub" style="margin-top:18px">Loading enquiries…</div><div class="stats"><div class="stat"><strong id="total">0</strong><span class="sub">Total enquiries</span></div><div class="stat"><strong id="new">0</strong><span class="sub">New</span></div><div class="stat"><strong id="contacted">0</strong><span class="sub">Contacted</span></div></div><div id="list" class="list"></div></main><script>
+  const statusEl=document.getElementById('status'),listEl=document.getElementById('list');
+  function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
+  async function update(id,status){const r=await fetch('/admin/api/leads',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,status})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not update enquiry');}
+  async function load(){statusEl.textContent='Loading enquiries…';statusEl.className='sub';listEl.replaceChildren();try{const r=await fetch('/admin/api/leads',{cache:'no-store'});if(!r.ok)throw new Error(r.status===401?'Please sign in through Cloudflare Access.':'Could not load enquiries ('+r.status+').');const data=await r.json(),leads=data.leads||[];document.getElementById('total').textContent=leads.length;document.getElementById('new').textContent=leads.filter(x=>x.status==='new').length;document.getElementById('contacted').textContent=leads.filter(x=>x.status==='contacted').length;statusEl.textContent=leads.length+' enquiry/enquiries · Updated '+new Date().toLocaleString();if(!leads.length){listEl.append(el('div','empty','No enquiries yet. New customer messages will appear here automatically.'));return;}for(const lead of leads){const card=el('article','lead'),head=el('div','leadhead'),title=el('h2','',lead.name||'Customer'),pill=el('span','pill',(lead.status||'new').toUpperCase());head.append(title,pill);card.append(head);card.append(el('div','meta',(lead.service||'Service not selected')+' · '+(lead.budget||'Budget not specified')+' · '+new Date(lead.createdAt).toLocaleString()));card.append(el('div','', 'Contact: '+(lead.contact||'Not provided')));card.append(el('div','', 'Deadline: '+(lead.deadline||'Flexible')));card.append(el('div','details',lead.details||''));const actions=el('div','actions'),sel=el('select');[['new','New'],['contacted','Contacted'],['closed','Closed']].forEach(([v,t])=>{const o=el('option','',t);o.value=v;if(v===lead.status)o.selected=true;sel.append(o)});const save=el('button','btn primary','Save status');save.addEventListener('click',async()=>{save.disabled=true;try{await update(lead.id,sel.value);await load()}catch(e){statusEl.textContent=e.message;statusEl.className='error';save.disabled=false}});actions.append(sel,save);card.append(actions);listEl.append(card)}}catch(e){statusEl.textContent=e.message;statusEl.className='error';listEl.append(el('div','empty','Sign in with the Cloudflare account that owns this website, then refresh the inbox.'));}}
+  document.getElementById('refresh').addEventListener('click',load);load();
+  </script></body></html>`;
+  return new Response(html,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow"}});
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") { const origin=request.headers.get("origin")||"https://shekubellabendu91-create.github.io"; if(origin!=="https://shekubellabendu91-create.github.io"&&origin!=="https://bella-digital-hub.vercel.app"&&origin!=="https://bella-digital-hub-shekubellabendu91-4031.vercel.app") return new Response(null,{status:403}); return new Response(null,{headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"86400","vary":"Origin"}});}
+    if (url.pathname === "/api/enquiry" && request.method === "POST") return submitEnquiry(request, env);
+    if (url.pathname === "/admin" && request.method === "GET") return adminDashboard();
+    if (url.pathname === "/admin/" && request.method === "GET") return adminDashboard();
+    if (url.pathname === "/admin/api/leads" && (request.method === "GET" || request.method === "POST")) return adminLeads(request, env);
     if (url.pathname === "/api/create-invoice" && request.method === "POST") return createInvoice(request, env);
     if (url.pathname === "/api/nakopay/create-invoice" && request.method === "POST") return createNakoInvoice(request, env);
     if (url.pathname === "/webhook/nakopay" && request.method === "POST") return receiveNakoWebhook(request, env);
