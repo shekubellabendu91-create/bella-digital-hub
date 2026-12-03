@@ -95,6 +95,38 @@ if(paymentForm){
    link.style.marginTop='12px';
    result.appendChild(document.createElement('br'));
    result.appendChild(link);
+   const deliveryNote=document.createElement('p');
+   deliveryNote.style.marginTop='12px';
+   deliveryNote.textContent='After you complete payment, keep this page open. We will check payment confirmation and show your download automatically.';
+   result.appendChild(deliveryNote);
+   let checks=0, delivered=false;
+   while(checks<120&&!delivered){
+    await new Promise(resolve=>setTimeout(resolve,10000));
+    checks++;
+    try{
+     const statusResponse=await fetch('https://bella-digital-hub.shekubellabendu91.workers.dev/api/order-status?id='+encodeURIComponent(data.orderId));
+     const order=await statusResponse.json().catch(()=>({}));
+     if(statusResponse.ok&&order.paid){
+      delivered=true;
+      deliveryNote.textContent=order.deliverableUrl?'Payment confirmed. Your digital product is ready below.':'Payment confirmed. This custom project requires direct fulfillment; Bella Digital Hub will contact you about the next steps.';
+      if(order.deliverableUrl){
+       const download=document.createElement('a');
+       download.className='btn primary';
+       download.href=order.deliverableUrl;
+       download.textContent='Download your paid digital product ↓';
+       download.style.display='inline-block';
+       download.style.marginTop='10px';
+       result.appendChild(document.createElement('br'));
+       result.appendChild(download);
+      }
+     }else if(!delivered){
+      deliveryNote.textContent='Waiting for confirmed payment… (check '+checks+' of 120). Your download appears here after the payment provider confirms payment.';
+     }
+    }catch(pollError){
+     deliveryNote.textContent='Payment is still being checked. You can use your order reference below to check again later.';
+    }
+   }
+   if(!delivered)deliveryNote.textContent='Automatic checking has paused. Your order reference is '+data.orderId+'. Use “Check an order” below to see the status and download your product after payment is confirmed.';
   }catch(err){
    result.textContent=(err&&err.message)||'Could not connect to the payment service. Please contact Bella Digital Hub and do not retry payment until the issue is resolved.';
   }finally{
