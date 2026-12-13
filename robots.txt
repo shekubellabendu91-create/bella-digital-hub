@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://bella-digital-hub.vercel.app/sitemap.xml
