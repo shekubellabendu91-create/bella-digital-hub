@@ -44,3 +44,11 @@ This folder contains a Cloudflare Worker backend starter for Bella Digital Hub. 
 - Regenerate the IPN secret if it was exposed in a message or other untrusted location.
 - The Worker marks an order paid only when a valid signature is received and NOWPayments reports `payment_status: finished`.
 - This backend currently records payment status only. It does not email files, host protected downloads, or automatically complete custom service work. A paid order must not be advertised as instant delivery until a secure delivery workflow is implemented and tested.
+
+
+## Protecting the enquiry inbox
+The `/admin` page and its `/admin/api/leads` endpoint contain private customer contact details. Create a Cloudflare Access self-hosted application covering `https://YOUR-WORKER-URL/admin*`, with an allow policy for the owner's verified email only. Add Worker secrets:
+- `ACCESS_TEAM_DOMAIN`: your Cloudflare Access team domain, such as `your-team.cloudflareaccess.com` (domain only is accepted; https prefix is optional).
+- `ACCESS_AUD`: the AUD tag shown in the Access application.
+
+The Worker verifies the `Cf-Access-Jwt-Assertion` signature, issuer, audience and expiry before allowing enquiry API access. If either secret is missing or the token is invalid, the API returns 401. Verify both unauthenticated rejection and authenticated owner access after deployment.
