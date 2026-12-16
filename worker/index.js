@@ -261,7 +261,7 @@ async function submitEnquiry(request,env){
   return json({ok:true,message:"Thank you. Your enquiry has been saved. Bella Digital Hub will contact you using the details you provided."},201,origin||ALLOWED_ORIGINS[1]);
 }
 async function verifyCloudflareAccess(request,env){
-  const teamDomain=String(env.ACCESS_TEAM_DOMAIN||"").trim().replace(/^https?:\\/\\//,"").replace(/\\/$/,"");
+  const teamDomain=String(env.ACCESS_TEAM_DOMAIN||"").trim().replace("https://","").replace("http://","").replace(/\/$/,"");
   const audience=String(env.ACCESS_AUD||"").trim();
   const token=request.headers.get("Cf-Access-Jwt-Assertion")||"";
   if(!teamDomain||!audience||!token)return false;
