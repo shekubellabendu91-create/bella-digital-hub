@@ -36,3 +36,13 @@ Use this checklist to finish deployment safely. The payment system is not live u
 - Never ask a customer to send a wallet recovery phrase or password.
 - Never mark an order paid from a browser redirect; use verified provider notifications.
 - Never claim automatic delivery until it has been implemented and tested.
+
+
+## Private enquiry inbox security
+- [ ] Create a Cloudflare Access self-hosted application for `https://YOUR-WORKER-URL/admin*`.
+- [ ] Add an allow policy limited to the owner's verified email address; do not allow everyone.
+- [ ] In Worker Settings → Variables and Secrets, add `ACCESS_TEAM_DOMAIN` (for example, `your-team.cloudflareaccess.com`) and `ACCESS_AUD` (the Access application's AUD tag) as secrets.
+- [ ] Confirm unauthenticated requests to `/admin/api/leads` return HTTP 401 and an authenticated owner can load and update enquiries.
+- [ ] Do not publish or share the private inbox URL as a public customer link.
+
+The Worker now independently validates the Cloudflare Access JWT before returning or changing enquiry records. Cloudflare Access must still be configured and both Worker secrets supplied; otherwise the inbox API intentionally fails closed.
