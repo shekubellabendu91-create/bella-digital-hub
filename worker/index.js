@@ -260,6 +260,28 @@ async function submitEnquiry(request,env){
   await env.ORDERS.put(id,JSON.stringify(lead),{expirationTtl:60*60*24*365});
   return json({ok:true,message:"Thank you. Your enquiry has been saved. Bella Digital Hub will contact you using the details you provided."},201,origin||ALLOWED_ORIGINS[1]);
 }
+async function verifyCloudflareAccess(request,env){
+  const teamDomain=String(env.ACCESS_TEAM_DOMAIN||"").trim().replace(/^https?:\\/\\//,"").replace(/\\/$/,"");
+  const audience=String(env.ACCESS_AUD||"").trim();
+  const token=request.headers.get("Cf-Access-Jwt-Assertion")||"";
+  if(!teamDomain||!audience||!token)return false;
+  const parts=token.split(".");
+  if(parts.length!==3)return false;
+  try{
+    const decode=(value)=>JSON.parse(atob(value.replace(/-/g,"+").replace(/_/g,"/")));
+    const header=decode(parts[0]),claims=decode(parts[1]);
+    if(header.alg!=="RS256"||claims.iss!=="https://"+teamDomain||!Array.isArray(claims.aud)||!claims.aud.includes(audience)||!Number.isFinite(claims.exp)||claims.exp<=Date.now()/1000)return false;
+    const certResponse=await fetch("https://"+teamDomain+"/cdn-cgi/access/certs",{cf:{cacheTtl:300,cacheEverything:true}});
+    if(!certResponse.ok)return false;
+    const certs=await certResponse.json();
+    const jwk=(certs.keys||[]).find(key=>key.kid===header.kid&&key.kty==="RSA");
+    if(!jwk)return false;
+    const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
+    const signature=Uint8Array.from(atob(parts[2].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+    const data=new TextEncoder().encode(parts[0]+"."+parts[1]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,signature,data);
+  }catch{return false;}
+}
 async function adminLeads(request,env){
   if(!env.ORDERS)return json({error:"Storage unavailable."},503);
   if(request.method==="GET"){
@@ -299,7 +321,7 @@ export default {
     if (url.pathname === "/api/enquiry" && request.method === "POST") return submitEnquiry(request, env);
     if (url.pathname === "/admin" && request.method === "GET") return adminDashboard();
     if (url.pathname === "/admin/" && request.method === "GET") return adminDashboard();
-    if (url.pathname === "/admin/api/leads" && (request.method === "GET" || request.method === "POST")) return adminLeads(request, env);
+    if (url.pathname === "/admin/api/leads" && (request.method === "GET" || request.method === "POST")) { if(!(await verifyCloudflareAccess(request,env))) return json({error:"Unauthorized. Configure Cloudflare Access and the ACCESS_TEAM_DOMAIN and ACCESS_AUD Worker secrets."},401); return adminLeads(request, env); }
     if (url.pathname === "/api/create-invoice" && request.method === "POST") return createInvoice(request, env);
     if (url.pathname === "/api/nakopay/create-invoice" && request.method === "POST") return createNakoInvoice(request, env);
     if (url.pathname === "/webhook/nakopay" && request.method === "POST") return receiveNakoWebhook(request, env);
