@@ -6,3 +6,7 @@ compatibility_date = "2026-10-28"
 [[kv_namespaces]]
 binding = "ORDERS"
 id = "2c400cf37a8a451bba1e9e03b61fdad8"
+
+# Workers AI binding for server-side customer content generation.
+[ai]
+binding = "AI"

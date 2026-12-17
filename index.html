@@ -161,30 +161,19 @@ if(checkOrderButton){checkOrderButton.addEventListener('click',async()=>{
  }catch(err){box.textContent=err.message||'Could not check this order. Please verify the reference and try again.';}
 });}
 let studioDraft='';
-document.getElementById('studioForm').addEventListener('submit',function(e){
+document.getElementById('studioForm').addEventListener('submit',async function(e){
  e.preventDefault();
- const type=document.getElementById('studioService').value;
- const tone=document.getElementById('studioTone').value;
- const biz=document.getElementById('studioBusiness').value.trim();
- const aud=document.getElementById('studioAudience').value.trim()||'your target customers';
- const details=document.getElementById('studioDetails').value.trim();
- const result=document.getElementById('studioResult');
- const topic=details.replace(/[<>]/g,'').slice(0,700);
- const captions=[
-  'Meet '+biz+' — '+topic+' Learn more and get in touch today.',
-  'Looking for help with '+topic+'? '+biz+' is here to help '+aud+'. Send us a message to learn more.',
-  'A quick tip for '+aud+': share one useful fact about '+biz+' and explain how it helps. Save this post for later.',
-  'Here is what to know about '+biz+': '+topic+' Have a question? Contact us.',
-  'Ready for the next step? Discover what '+biz+' can offer. Message us for details.'
- ];
- let output='BELLA DIGITAL HUB — CONTENT DRAFT\\nBusiness/topic: '+biz+'\\nAudience: '+aud+'\\nTone: '+tone+'\\nBrief: '+topic+'\\n\\n';
- if(type==='captions') output+='SOCIAL MEDIA CAPTIONS\\n'+captions.map((x,i)=>(i+1)+'. '+x).join('\\n\\n');
- else if(type==='promo') output+='PROMOTIONAL FLYER COPY\\nHEADLINE: '+biz+'\\nSUBHEADING: '+topic+'\\nBENEFIT: Explain one real benefit for '+aud+'.\\nCALL TO ACTION: Contact us today for details.\\n\\nDESIGN NOTES\\n- Use one clear headline and a readable font.\\n- Add a relevant image and accurate contact details.\\n- Keep enough contrast and empty space.';
- else if(type==='video') output+='SHORT-VIDEO SCRIPT\\nHOOK (0–3 sec): Do you need help with '+topic+'?\\nBODY (3–20 sec): Introduce '+biz+', explain the service or offer clearly, and show one real example for '+aud+'.\\nCTA (last 3 sec): Follow or contact '+biz+' to learn more.\\n\\nCAPTION\\n'+captions[0];
- else if(type==='calendar') output+='7-DAY CONTENT PLAN\\nMonday: Introduce '+biz+'.\\nTuesday: Explain the offer: '+topic+'.\\nWednesday: Share one helpful tip for '+aud+'.\\nThursday: Answer a common customer question.\\nFriday: Show how the service or product works.\\nSaturday: Share a behind-the-scenes update.\\nSunday: Invite questions and feedback.';
- else output+='BUSINESS BIO\\n'+biz+' helps '+aud+' with '+topic+'. We focus on clear communication, useful service, and practical solutions. Contact us to learn more about available options.';
- output+='\\n\\nReview every fact, price, claim, and contact detail before publishing. This is a template-based draft, not an AI-generated or verified business claim.';
- studioDraft=output;result.textContent=output;result.style.display='block';document.getElementById('studioActions').style.display='flex';
+ const form=this,button=form.querySelector('button[type="submit"]'),result=document.getElementById('studioResult');
+ const payload={service:document.getElementById('studioService').value,tone:document.getElementById('studioTone').value,business:document.getElementById('studioBusiness').value.trim(),audience:document.getElementById('studioAudience').value.trim(),details:document.getElementById('studioDetails').value.trim()};
+ result.style.display='block';result.textContent='Creating your AI-powered draft…';document.getElementById('studioActions').style.display='none';button.disabled=true;
+ try{
+  const response=await fetch('https://bella-digital-hub.shekubellabendu91.workers.dev/api/ai-generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.draft) throw new Error(data.error||'AI generation is temporarily unavailable. Please try again later.');
+  studioDraft='BELLA DIGITAL HUB — AI-GENERATED CONTENT DRAFT\nBusiness/topic: '+payload.business+'\nAudience: '+(payload.audience||'Not specified')+'\nTone: '+payload.tone+'\n\n'+data.draft+'\n\nReview all facts, prices, claims and contact details before publishing.';
+  result.textContent=studioDraft;document.getElementById('studioActions').style.display='flex';
+ }catch(err){result.textContent=(err&&err.message)||'Could not connect to the AI generation service.';}
+ finally{button.disabled=false;}
 });
 document.getElementById('downloadStudio').addEventListener('click',function(){if(!studioDraft)return;const blob=new Blob([studioDraft],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='bella-digital-hub-draft.txt';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);});
 document.getElementById('copyStudio').addEventListener('click',async function(){if(!studioDraft)return;try{await navigator.clipboard.writeText(studioDraft);this.textContent='Copied ✓';setTimeout(()=>this.textContent='Copy draft',1800);}catch(e){const area=document.createElement('textarea');area.value=studioDraft;document.body.appendChild(area);area.select();document.execCommand('copy');area.remove();this.textContent='Copied ✓';setTimeout(()=>this.textContent='Copy draft',1800);}});
