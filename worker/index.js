@@ -277,6 +277,24 @@ async function generateAiDraft(request, env) {
   }
 }
 
+
+async function generateAiImage(request,env){
+ const origin=request.headers.get("origin")||"";
+ if(origin&&!ALLOWED_ORIGINS.includes(origin))return json({error:"Origin not allowed."},403,origin);
+ if(!env.AI||!env.ORDERS)return json({error:"AI artwork generation is not configured."},503,origin||ALLOWED_ORIGINS[1]);
+ let body;try{body=await request.json()}catch{return json({error:"Invalid request."},400,origin||ALLOWED_ORIGINS[1]);}
+ const business=cleanLeadText(body.business,100),audience=cleanLeadText(body.audience,120)||"potential customers",details=cleanLeadText(body.details,900);
+ const styles=["photorealistic commercial photography","premium luxury editorial campaign","bold colourful 3D illustration","clean modern minimal graphic art","warm authentic lifestyle photography","Afrofuturist contemporary African-inspired visual art, respectful and modern","playful vibrant pop-art illustration","cinematic dramatic product photography"];
+ const style=styles.includes(body.style)?body.style:styles[0];
+ if(business.length<2||details.length<10)return json({error:"Enter a business name and at least 10 characters describing the product or service."},400,origin||ALLOWED_ORIGINS[1]);
+ const ip=request.headers.get("CF-Connecting-IP")||"unknown",digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip)),ipHash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24),key="ai-image-rate:"+ipHash,prior=Number(await env.ORDERS.get(key)||"0");
+ if(prior>=4)return json({error:"The free artwork limit is four generations per hour. Please try again later."},429,origin||ALLOWED_ORIGINS[1]);
+ await env.ORDERS.put(key,String(prior+1),{expirationTtl:3600});
+ const prompt="Create a unique, premium advertising visual for the business "+business+". Product or service: "+details+". Audience: "+audience+". Art direction: "+style+". Make a polished, visually striking, commercially usable promotional background with clear focal subject, professional lighting, intentional composition, and attractive colours. Do not include text, letters, logos, watermarks, slogans, fake product labels, prices, contact details, or UI. Leave visual breathing room for headline text to be added separately. Avoid generic stock-photo appearance.";
+ try{const result=await env.AI.run("@cf/black-forest-labs/flux-1-schnell",{prompt,steps:4});if(!result||typeof result.image!=="string"||!result.image)throw new Error("Image model returned no image data.");return json({ok:true,imageData:"data:image/jpeg;base64,"+result.image,model:"FLUX.1 schnell"},200,origin||ALLOWED_ORIGINS[1]);}
+ catch(error){return json({error:"AI artwork generation failed. Please try again shortly.",detail:String(error?.message||"Provider error").slice(0,160)},502,origin||ALLOWED_ORIGINS[1]);}
+}
+
 async function submitEnquiry(request,env){
   const origin=request.headers.get("origin")||"";
   if(origin&&!ALLOWED_ORIGINS.includes(origin))return json({error:"Origin not allowed."},403,origin);
@@ -406,7 +424,7 @@ export default {
     if (url.pathname === "/api/auth/login" && request.method === "POST") return customerAuth(request,env,"login");
     if (url.pathname === "/api/account/orders" && request.method === "GET") return accountOrders(request,env);
     if (url.pathname.startsWith("/admin/api/") && ["orders","tickets","analytics","customers","leads"].includes(url.pathname.split("/").pop()) && (request.method==="GET"||request.method==="POST")) { if(!(await verifyCloudflareAccess(request,env))) return json({error:"Unauthorized."},401); return adminManage(request,env,url.pathname.split("/").pop()); }
-    if (url.pathname === "/api/ai-generate" && request.method === "POST") return generateAiDraft(request, env);
+    if (url.pathname === "/api/ai-generate" && request.method === "POST") return generateAiDraft(request, env);\n    if (url.pathname === "/api/ai-image" && request.method === "POST") return generateAiImage(request, env);
     if (url.pathname === "/api/enquiry" && request.method === "POST") return submitEnquiry(request, env);
     if (url.pathname === "/api/support" && request.method === "POST") return answerSupport(request, env);
     if (url.pathname === "/admin" && request.method === "GET") return adminDashboard();
