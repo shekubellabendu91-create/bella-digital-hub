@@ -424,7 +424,8 @@ export default {
     if (url.pathname === "/api/auth/login" && request.method === "POST") return customerAuth(request,env,"login");
     if (url.pathname === "/api/account/orders" && request.method === "GET") return accountOrders(request,env);
     if (url.pathname.startsWith("/admin/api/") && ["orders","tickets","analytics","customers","leads"].includes(url.pathname.split("/").pop()) && (request.method==="GET"||request.method==="POST")) { if(!(await verifyCloudflareAccess(request,env))) return json({error:"Unauthorized."},401); return adminManage(request,env,url.pathname.split("/").pop()); }
-    if (url.pathname === "/api/ai-generate" && request.method === "POST") return generateAiDraft(request, env);\n    if (url.pathname === "/api/ai-image" && request.method === "POST") return generateAiImage(request, env);
+    if (url.pathname === "/api/ai-generate" && request.method === "POST") return generateAiDraft(request, env);
+    if (url.pathname === "/api/ai-image" && request.method === "POST") return generateAiImage(request, env);
     if (url.pathname === "/api/enquiry" && request.method === "POST") return submitEnquiry(request, env);
     if (url.pathname === "/api/support" && request.method === "POST") return answerSupport(request, env);
     if (url.pathname === "/admin" && request.method === "GET") return adminDashboard();
