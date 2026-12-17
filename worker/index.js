@@ -253,7 +253,7 @@ async function generateAiDraft(request, env) {
   const tone=typeof body.tone==="string"?body.tone.slice(0,60):"Professional";
   const business=cleanLeadText(body.business,120),audience=cleanLeadText(body.audience,120)||"potential customers";
   const details=cleanLeadText(body.details,1000);
-  if(!services[service]||business.length<2||details.length<10) return json({error:"Choose a valid content type and provide a business name and at least 10 characters of useful project details."},400,origin||allowed[1]);
+  if(!services[service]||business.length<2||details.length<10) return json({error:"Choose a valid content type, enter a business or topic (at least 2 characters), and add at least 10 characters of useful project details."},400,origin||allowed[1]);
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
   const ipHash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24);
