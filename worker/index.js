@@ -135,7 +135,7 @@ async function receiveNakoWebhook(request,env){
   if(order.provider!=="nakopay"||order.paid===true)return json({ok:true});
   if(String(invoice.currency||"").toUpperCase()!=="USD"||Math.abs(Number(invoice.amount)-Number(order.amountUsd))>0.000001||invoice.status!=="paid")return json({error:"Invoice amount or currency mismatch."},400);
   if(order.invoiceId&&invoice.id&&String(order.invoiceId)!==String(invoice.id))return json({error:"Invoice ID mismatch."},400);
-  order.status="paid";order.paid=true;order.paymentId=invoice.id||null;order.paidVia=invoice.paid_via||"crypto";order.updatedAt=new Date().toISOString();
+  order.providerReportedStatus="paid";order.providerPaymentId=invoice.id||null;order.providerPaidVia=invoice.paid_via||"crypto";order.status="awaiting-manual-confirmation";order.paid=false;order.updatedAt=new Date().toISOString();
   await env.ORDERS.put("order:"+orderId,JSON.stringify(order),{expirationTtl:60*60*24*90});
   if(event.id)await env.ORDERS.put("nakopay-event:"+event.id,"1",{expirationTtl:60*60*24*90});
   return json({ok:true});
@@ -164,10 +164,11 @@ async function receiveWebhook(request, env) {
   // Once paid, never allow subsequent callbacks to downgrade or overwrite paid state.
   if (order.paid === true) return json({ ok: true });
   if (!["waiting", "confirming", "confirmed", "sending", "partially_paid", "failed", "expired", "refunded", "finished"].includes(status)) return json({ error: "Unknown payment status." }, 400);
-  order.status = status;
+  order.providerReportedStatus = status;
+  order.providerPaymentId = payload.payment_id || null;
+  order.status = status === "finished" ? "awaiting-manual-confirmation" : status;
+  order.paid = false;
   order.updatedAt = new Date().toISOString();
-  order.paymentId = payload.payment_id || null;
-  order.paid = status === "finished";
   await env.ORDERS.put("order:" + orderId, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 * 90 });
   return json({ ok: true });
 }
@@ -427,7 +428,12 @@ function adminDashboard(){
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === "OPTIONS") { const origin=request.headers.get("origin")||"https://shekubellabendu91-create.github.io"; if(origin!=="https://shekubellabendu91-create.github.io"&&origin!=="https://bella-digital-hub.vercel.app"&&origin!=="https://bella-digital-hub-shekubellabendu91-4031.vercel.app") return new Response(null,{status:403}); return new Response(null,{headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"86400","vary":"Origin"}});}
+    if (request.method === "OPTIONS") { const origin=request.headers.get("origin")||"https://bella-digital-hub.vercel.app"; if(!ALLOWED_ORIGINS.includes(origin)) return new Response(null,{status:403}); return new Response(null,{headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type, authorization","access-control-max-age":"86400","vary":"Origin"}});}
+    if (url.pathname === "/account" && request.method === "GET") return accountPage();
+    if (url.pathname === "/api/auth/register" && request.method === "POST") return customerAuth(request,env,"register");
+    if (url.pathname === "/api/auth/login" && request.method === "POST") return customerAuth(request,env,"login");
+    if (url.pathname === "/api/account/orders" && request.method === "GET") return accountOrders(request,env);
+    if (url.pathname.startsWith("/admin/api/") && ["orders","tickets","analytics"].includes(url.pathname.split("/").pop()) && (request.method==="GET"||request.method==="POST")) { if(!(await verifyCloudflareAccess(request,env))) return json({error:"Unauthorized."},401); return adminManage(request,env,url.pathname.split("/").pop()); }
     if (url.pathname === "/api/ai-generate" && request.method === "POST") return generateAiDraft(request, env);
     if (url.pathname === "/api/enquiry" && request.method === "POST") return submitEnquiry(request, env);
     if (url.pathname === "/api/support" && request.method === "POST") return answerSupport(request, env);
