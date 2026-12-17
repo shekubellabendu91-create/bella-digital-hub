@@ -293,6 +293,35 @@ async function submitEnquiry(request,env){
   await env.ORDERS.put(id,JSON.stringify(lead),{expirationTtl:60*60*24*365});
   return json({ok:true,message:"Thank you. Your enquiry has been saved. Bella Digital Hub will contact you using the details you provided."},201,origin||ALLOWED_ORIGINS[1]);
 }
+
+async function answerSupport(request,env){
+  const origin=request.headers.get("origin")||"";
+  if(origin&&!ALLOWED_ORIGINS.includes(origin))return json({error:"Origin not allowed."},403,origin);
+  if(!env.AI||!env.ORDERS)return json({error:"AI support is not configured yet."},503,origin||ALLOWED_ORIGINS[1]);
+  let body;try{body=await request.json()}catch{return json({error:"Invalid request."},400,origin||ALLOWED_ORIGINS[1]);}
+  const name=cleanLeadText(body.name,100),contact=cleanLeadText(body.contact,120),question=cleanLeadText(body.question,1200);
+  if(name.length<2||contact.length<5||question.length<10)return json({error:"Please enter your name, a contact method and a question of at least 10 characters."},400,origin||ALLOWED_ORIGINS[1]);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
+  const hash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24);
+  const rateKey="support-rate:"+hash,prior=Number(await env.ORDERS.get(rateKey)||"0");
+  if(prior>=5)return json({error:"Support request limit reached. Please try again in an hour."},429,origin||ALLOWED_ORIGINS[1]);
+  await env.ORDERS.put(rateKey,String(prior+1),{expirationTtl:3600});
+  const prompt="Answer this customer question for Bella Digital Hub. Known facts: digital services include social media content from $5, simple promotional graphics from $5, short-video support from $10 and simple websites from $25. Prices are starting estimates, not automatic checkout prices. Scope, final price, deadline and payment terms must be agreed before payment. AI studio creates editable text drafts; flyer creator exports template-based PNG; video creator exports animated WebM. Customer accounts are not currently active. Payment is only complete when a provider's signed webhook verifies it. Custom projects need direct fulfillment. Never claim unavailable features are live, promise income, invent a payment status, ask for passwords or wallet recovery phrases, or claim an order is paid. If the question needs private order access, a human response, or facts not supplied, say the team will follow up. Be concise, helpful and respectful. Customer name: "+name+". Question: "+question;
+  try{
+    const result=await env.AI.run("@cf/zai-org/glm-4.7-flash",{messages:[
+      {role:"system",content:"You are Bella Digital Hub's customer support assistant. Answer only from the provided business facts. Never invent order information or make commitments."},
+      {role:"user",content:prompt}
+    ],max_tokens:700,temperature:0.3,chat_template_kwargs:{enable_thinking:false}});
+    const reply=typeof result==="string"?result:(typeof result?.response==="string"?result.response:(typeof result?.choices?.[0]?.message?.content==="string"?result.choices[0].message.content:""));
+    if(!reply.trim())throw new Error("Empty AI reply");
+    const createdAt=new Date().toISOString(),id="ticket:"+Date.now().toString().padStart(13,"0")+":"+crypto.randomUUID();
+    const ticket={id,name,contact,question,reply:reply.trim(),createdAt,status:"new"};
+    await env.ORDERS.put(id,JSON.stringify(ticket),{expirationTtl:60*60*24*365});
+    return json({ok:true,reply:ticket.reply,message:"Your question and AI reply have been saved. The team can follow up if needed."},200,origin||ALLOWED_ORIGINS[1]);
+  }catch(error){return json({error:"AI support could not answer just now. Your question can still be sent through the project enquiry form.",detail:String(error?.message||"AI error").slice(0,120)},502,origin||ALLOWED_ORIGINS[1]);}
+}
+
 async function verifyCloudflareAccess(request,env){
   const teamDomain=String(env.ACCESS_TEAM_DOMAIN||"").trim().replace("https://","").replace("http://","").replace(/\/$/,"");
   const audience=String(env.ACCESS_AUD||"").trim();
@@ -353,6 +382,7 @@ export default {
     if (request.method === "OPTIONS") { const origin=request.headers.get("origin")||"https://shekubellabendu91-create.github.io"; if(origin!=="https://shekubellabendu91-create.github.io"&&origin!=="https://bella-digital-hub.vercel.app"&&origin!=="https://bella-digital-hub-shekubellabendu91-4031.vercel.app") return new Response(null,{status:403}); return new Response(null,{headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"86400","vary":"Origin"}});}
     if (url.pathname === "/api/ai-generate" && request.method === "POST") return generateAiDraft(request, env);
     if (url.pathname === "/api/enquiry" && request.method === "POST") return submitEnquiry(request, env);
+    if (url.pathname === "/api/support" && request.method === "POST") return answerSupport(request, env);
     if (url.pathname === "/admin" && request.method === "GET") return adminDashboard();
     if (url.pathname === "/admin/" && request.method === "GET") return adminDashboard();
     if (url.pathname === "/admin/api/leads" && (request.method === "GET" || request.method === "POST")) { if(!(await verifyCloudflareAccess(request,env))) return json({error:"Unauthorized. Configure Cloudflare Access and the ACCESS_TEAM_DOMAIN and ACCESS_AUD Worker secrets."},401); return adminLeads(request, env); }
