@@ -265,8 +265,8 @@ async function generateAiDraft(request, env) {
     const result=await env.AI.run("@cf/zai-org/glm-4.7-flash",{messages:[
       {role:"system",content:"You are Bella Digital Hub's professional content creation assistant. Produce accurate, helpful, ready-to-edit marketing drafts. Never fabricate business facts or make deceptive claims."},
       {role:"user",content:prompt}
-    ],max_tokens:1800,temperature:0.7});
-    const draft=typeof result==="string"?result:(result?.response||result?.result?.response||"");
+    ],max_tokens:1800,temperature:0.7,chat_template_kwargs:{enable_thinking:false}});
+    const draft=typeof result==="string"?result:(typeof result?.response==="string"?result.response:(typeof result?.choices?.[0]?.message?.content==="string"?result.choices[0].message.content:(typeof result?.result?.response==="string"?result.result.response:(typeof result?.result?.choices?.[0]?.message?.content==="string"?result.result.choices[0].message.content:""))));
     if(typeof draft!=="string"||!draft.trim()) throw new Error("The AI provider returned an empty draft.");
     return json({ok:true,draft:draft.trim(),model:"Cloudflare Workers AI"},200,origin||allowed[1]);
   }catch(error){
