@@ -10,3 +10,9 @@ id = "2c400cf37a8a451bba1e9e03b61fdad8"
 # Workers AI binding for server-side customer content generation.
 [ai]
 binding = "AI"
+
+# Customer accounts and saved order history.
+[[d1_databases]]
+binding = "DB"
+database_name = "bella-digital-hub-db"
+database_id = "b6dbf941-9861-4cff-954b-b9fd45a22d7e"
