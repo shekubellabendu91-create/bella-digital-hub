@@ -10,7 +10,7 @@ const CATALOG = {
   "quick-pack": { name: "Quick Content Pack", amount: 5, kind: "digital" }
 };
 
-function json(data, status = 200, origin = "https://shekubellabendu91-create.github.io") {
+function json(data, status = 200, origin = "https://bella-digital-hub.vercel.app") {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
