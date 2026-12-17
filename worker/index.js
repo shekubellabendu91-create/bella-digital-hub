@@ -241,6 +241,39 @@ async function getDeliverable(request, env) {
 
 const ALLOWED_ORIGINS = ["https://shekubellabendu91-create.github.io","https://bella-digital-hub.vercel.app","https://bella-digital-hub-shekubellabendu91-4031.vercel.app"];
 function cleanLeadText(value,max){return typeof value==="string"?value.trim().replace(/[<>\u0000-\u001f]/g," ").replace(/\s+/g," ").slice(0,max):"";}
+async function generateAiDraft(request, env) {
+  const origin=request.headers.get("origin")||"";
+  const allowed=["https://shekubellabendu91-create.github.io","https://bella-digital-hub.vercel.app","https://bella-digital-hub-shekubellabendu91-4031.vercel.app"];
+  if(origin&&!allowed.includes(origin)) return json({error:"Origin not allowed."},403,origin);
+  if(!env.AI) return json({error:"AI generation is not enabled yet. The business owner must enable the Workers AI binding before customers can generate AI drafts."},503,origin||allowed[1]);
+  if(!env.ORDERS) return json({error:"Generation service is temporarily unavailable."},503,origin||allowed[1]);
+  let body; try{body=await request.json()}catch{return json({error:"Invalid request."},400,origin||allowed[1]);}
+  const services={captions:"five distinct social media captions",promo:"promotional flyer copy with headline, subheading, benefits and call to action",video:"a short vertical-video script with hook, scenes, voiceover and call to action",calendar:"a practical seven-day social media content calendar",bio:"a professional business biography and clear offer"};
+  const service=typeof body.service==="string"?body.service:"";
+  const tone=typeof body.tone==="string"?body.tone.slice(0,60):"Professional";
+  const business=cleanLeadText(body.business,120),audience=cleanLeadText(body.audience,120)||"potential customers";
+  const details=cleanLeadText(body.details,1000);
+  if(!services[service]||business.length<2||details.length<10) return json({error:"Choose a valid content type and provide a business name and at least 10 characters of useful project details."},400,origin||allowed[1]);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
+  const ipHash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24);
+  const rateKey="ai-rate:"+ipHash,prior=Number(await env.ORDERS.get(rateKey)||"0");
+  if(prior>=8) return json({error:"You've reached the free generation limit for this hour. Please try again later."},429,origin||allowed[1]);
+  await env.ORDERS.put(rateKey,String(prior+1),{expirationTtl:3600});
+  const prompt="Create "+services[service]+" for the business "+business+". Target audience: "+audience+". Tone: "+tone+". Client brief: "+details+". Write useful, original, polished copy. Use only facts supplied by the client; do not invent prices, testimonials, statistics, guarantees, addresses, contact details or credentials. If information is missing, use a clear placeholder in square brackets. Format with clear headings and practical next steps. Do not claim this is legally, medically or financially verified.";
+  try{
+    const result=await env.AI.run("@cf/zai-org/glm-4.7-flash",{messages:[
+      {role:"system",content:"You are Bella Digital Hub's professional content creation assistant. Produce accurate, helpful, ready-to-edit marketing drafts. Never fabricate business facts or make deceptive claims."},
+      {role:"user",content:prompt}
+    ],max_tokens:1800,temperature:0.7});
+    const draft=typeof result==="string"?result:(result?.response||result?.result?.response||"");
+    if(typeof draft!=="string"||!draft.trim()) throw new Error("The AI provider returned an empty draft.");
+    return json({ok:true,draft:draft.trim(),model:"Cloudflare Workers AI"},200,origin||allowed[1]);
+  }catch(error){
+    return json({error:"AI generation failed. Please try again shortly.",detail:String(error?.message||"Provider error").slice(0,180)},502,origin||allowed[1]);
+  }
+}
+
 async function submitEnquiry(request,env){
   const origin=request.headers.get("origin")||"";
   if(origin&&!ALLOWED_ORIGINS.includes(origin))return json({error:"Origin not allowed."},403,origin);
@@ -318,6 +351,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") { const origin=request.headers.get("origin")||"https://shekubellabendu91-create.github.io"; if(origin!=="https://shekubellabendu91-create.github.io"&&origin!=="https://bella-digital-hub.vercel.app"&&origin!=="https://bella-digital-hub-shekubellabendu91-4031.vercel.app") return new Response(null,{status:403}); return new Response(null,{headers:{"access-control-allow-origin":origin,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"86400","vary":"Origin"}});}
+    if (url.pathname === "/api/ai-generate" && request.method === "POST") return generateAiDraft(request, env);
     if (url.pathname === "/api/enquiry" && request.method === "POST") return submitEnquiry(request, env);
     if (url.pathname === "/admin" && request.method === "GET") return adminDashboard();
     if (url.pathname === "/admin/" && request.method === "GET") return adminDashboard();
