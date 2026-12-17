@@ -107,7 +107,8 @@ async function createNakoInvoice(request, env) {
   const response=await fetch("https://api.nakopay.com/v1/invoices-create",{method:"POST",headers:{Authorization:"Bearer "+env.NAKOPAY_API_KEY,"Content-Type":"application/json","Idempotency-Key":orderId},body:JSON.stringify(payload)});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.checkout_url)return json({error:"NakoPay invoice creation failed.",providerStatus:response.status,providerMessage:String(data.message||data.error||"No diagnostic returned.").slice(0,250)},502,origin||allowed[0]);
-  const customer=await currentCustomer(request,env);\n  const order={customerId:customer?.id||null,orderId,product:body.product,productName:product.name,amountUsd:product.amount,kind:product.kind,business:typeof body.business==="string"?body.business.trim().slice(0,120):"",audience:typeof body.audience==="string"?body.audience.trim().slice(0,120):"",details:typeof body.details==="string"?body.details.trim().slice(0,1000):"",status:"waiting",currency:"USD",invoiceId:data.id||null,provider:"nakopay",createdAt:new Date().toISOString()};
+  const customer=await currentCustomer(request,env);
+  const order={customerId:customer?.id||null,orderId,product:body.product,productName:product.name,amountUsd:product.amount,kind:product.kind,business:typeof body.business==="string"?body.business.trim().slice(0,120):"",audience:typeof body.audience==="string"?body.audience.trim().slice(0,120):"",details:typeof body.details==="string"?body.details.trim().slice(0,1000):"",status:"waiting",currency:"USD",invoiceId:data.id||null,provider:"nakopay",createdAt:new Date().toISOString()};
   await env.ORDERS.put("order:"+orderId,JSON.stringify(order),{expirationTtl:60*60*24*90});
   return json({orderId,invoiceUrl:data.checkout_url,amountUsd:product.amount},200,origin||allowed[0]);
 }
