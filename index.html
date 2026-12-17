@@ -410,7 +410,7 @@ document.getElementById('supportForm').addEventListener('submit',async function(
  if(!form)return;
  let artwork=null,scriptText='',brand='',brief='',voiceBuffer=null;
  const canvas=$('creativeCanvas'),ctx=canvas.getContext('2d'),image=$('creativeArtwork'),result=$('creativeResult');
- function wrap(text,max,font){ctx.font=font;const out=[];let line='';for(const word of String(text||'').split(/\\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width>max&&line){out.push(line);line=word;}else line=next;}if(line)out.push(line);return out;}
+ function wrap(text,max,font){ctx.font=font;const out=[];let line='';for(const word of String(text||'').split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width>max&&line){out.push(line);line=word;}else line=next;}if(line)out.push(line);return out;}
  function drawCover(target,source,zoom=1,offset=0){const sw=source.naturalWidth||source.videoWidth||source.width,sh=source.naturalHeight||source.videoHeight||source.height;const cw=target.canvas.width,ch=target.canvas.height,scale=Math.max(cw/sw,ch/sh)*zoom,w=sw*scale,h=sh*scale;target.drawImage(source,(cw-w)/2,(ch-h)/2+offset,w,h);}
  function makeFlyer(){if(!artwork)return;canvas.width=1080;canvas.height=1350;ctx.clearRect(0,0,1080,1350);drawCover(ctx,artwork,1);const g=ctx.createLinearGradient(0,650,0,1350);g.addColorStop(0,'rgba(5,8,20,.05)');g.addColorStop(1,'rgba(5,8,20,.88)');ctx.fillStyle=g;ctx.fillRect(0,0,1080,1350);ctx.fillStyle='#fff';ctx.font='700 34px Arial';ctx.fillText(brand.toUpperCase().slice(0,38),70,930);ctx.font='900 82px Arial';let y=1040;for(const l of wrap($('creativeHeadline')?.value||brand,900,'900 82px Arial').slice(0,2)){ctx.fillText(l,70,y);y+=94;}ctx.font='500 34px Arial';for(const l of wrap(brief,900,'500 34px Arial').slice(0,3)){y+=48;ctx.fillText(l,70,y);}ctx.fillStyle='#f4d27b';ctx.font='800 30px Arial';ctx.fillText('CONTACT / ORDER TODAY',70,1280);canvas.hidden=false;}
  function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
@@ -425,7 +425,7 @@ document.getElementById('supportForm').addEventListener('submit',async function(
    const imageData=await imageResponse.json().catch(()=>({}));if(!imageResponse.ok||!imageData.imageData)throw new Error(imageData.error||'Could not generate the artwork.');
    artwork=new Image();await new Promise((resolve,reject)=>{artwork.onload=resolve;artwork.onerror=reject;artwork.src=imageData.imageData;});
    image.src=imageData.imageData;image.hidden=false;
-   $('creativeScript').textContent='AI PROMOTIONAL SCRIPT\\n\\n'+scriptText+'\\n\\nReview all facts and contact details before publishing.';
+   $('creativeScript').textContent='AI PROMOTIONAL SCRIPT\n\n'+scriptText+'\n\nReview all facts and contact details before publishing.';
    makeFlyer();$('creativeDownloadFlyer').disabled=false;$('creativeDownloadVideo').disabled=false;result.textContent='Your original artwork, promotional script and flyer preview are ready.';
   }catch(err){result.textContent=err.message||'Creative generation failed. Please try again.';}
   finally{button.disabled=false;}
