@@ -32,3 +32,11 @@ Review branch: datafactor-readiness-review
 
 ## Honest submission recommendation
 Do not submit this repository as production-ready or revenue-generating. First ask DataFactor whether it accepts private repositories and what secure review access it requires. Then complete the remaining secret/history, dependency/license, runtime, and provider integration checks. A passing technical review does not guarantee that DataFactor will license or buy the code.
+## Verification update (2026-12-22)
+- GitHub Actions quality workflow: passed on the pull-request head commit; both observed validate jobs completed successfully.
+- The checks validate Worker JavaScript syntax and six static security-contract assertions.
+- A Cloudflare Workers Builds check associated with the same commit reported failure. The exact build log was not accessible through the connected API, so the cause is not asserted. Do not interpret the passing GitHub checks as a successful Cloudflare deployment.
+- Cloudflare's read-only architecture inspection confirmed an existing deployed Worker version and its configured AI, D1, and KV bindings. That is evidence of a deployment, not proof that every endpoint, secret, payment provider, or customer flow works.
+- A limited current-file scan of index.html, promote.html, worker/index.js, worker/wrangler.toml, and supabase/schema.sql found no matches for the selected common private-key, API-key, or secret-assignment patterns. This is not a full secret scan and does not inspect all historical blobs.
+- GitHub's secret-scanning alerts endpoint was not available through the connected repository tool. A complete historical secret scan remains outstanding.
+- No dependency manifest or lockfile was found at the repository root; the Worker source has no package imports. This reduces package-manager surface but does not replace a full license/provenance review.
