@@ -16,3 +16,16 @@ binding = "AI"
 binding = "DB"
 database_name = "bella-digital-hub-db"
 database_id = "b6dbf941-9861-4cff-954b-b9fd45a22d7e"
+
+# Isolated resources for Cloudflare Workers Previews; production bindings above stay unchanged.
+[[previews.kv_namespaces]]
+binding = "ORDERS"
+id = "275ad06889bc4846ae926ff132e4c8be"
+
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "bella-digital-hub-preview-db"
+database_id = "07128a3b-b4a8-4ab2-a490-0844231cbb0c"
+
+[previews.ai]
+binding = "AI"
