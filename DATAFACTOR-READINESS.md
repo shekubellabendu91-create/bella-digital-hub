@@ -30,6 +30,16 @@ Review branch: datafactor-readiness-review
 - The Worker is a large single-file implementation and would benefit from modularization and focused integration tests.
 - No revenue, customers, MRR, or production usage is asserted.
 
+## Free public access improvements (2026-12-22)
+- Updated the customer-facing homepage to state that the public website and included browser tools are free to access without registration.
+- Clarified that AI draft generation is free within the existing limit of eight requests per IP address per hour; unlimited free AI is not promised because inference consumes provider resources.
+- Clarified that guest enquiries and guest checkout do not require an account; customer accounts are optional for saved order history where the backend is configured.
+- Kept paid custom services and paid digital packs separate from free website access, with scope and final pricing agreed before payment.
+- Updated the AI support system prompt to describe guest checkout and optional accounts accurately.
+- Added static tests for the public-access claims, guest checkout language, and AI fair-use guard.
+
+These are source-code and static-contract improvements. They do not prove that the live site has been deployed, that every backend integration works, or that DataFactor will accept the repository.
+
 ## Honest submission recommendation
 Do not submit this repository as production-ready or revenue-generating. First ask DataFactor whether it accepts private repositories and what secure review access it requires. Then complete the remaining secret/history, dependency/license, runtime, and provider integration checks. A passing technical review does not guarantee that DataFactor will license or buy the code.
 ## Verification update (2026-12-22)
