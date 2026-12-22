@@ -11,6 +11,12 @@ The website presents digital-content and web-support services. The repository cu
 - Supabase SQL schema in supabase/schema.sql.
 - GitHub Actions workflows for Pages and Worker deployment.
 
+## Public access and free-use model
+- The public website, informational pages, and included browser-based tools are intended to be free to access; browsing and using those tools does not require a customer account.
+- Guest enquiries and guest checkout are supported by the frontend flow. Customer accounts are optional and are only for account-linked order history when the account backend is configured.
+- AI draft generation is offered at no charge within a fair-use limit of 8 requests per IP address per hour. AI inference consumes provider resources, so unlimited free generation is not promised.
+- Paid custom services and digital product packs remain optional paid purchases. Their scope, final price, payment method, and delivery terms must be agreed before payment.
+
 ## Important implementation status
 This repository is a work in progress. Do not interpret code or deployment configuration as proof that a feature is live. Payment checkout, webhook verification, AI generation, customer accounts, and fulfilment each require the relevant provider account, secrets, deployment, and end-to-end testing.
 - Payment-provider credentials and webhook secrets must be configured as Cloudflare Worker secrets.
