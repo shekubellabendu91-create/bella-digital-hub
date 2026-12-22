@@ -35,6 +35,10 @@ jobs:
               subprocess.run(['node', '--check', str(path)], check=True)
           print(f'Validated {len(js_scripts)} executable inline scripts; skipped structured-data JSON.')
           PY
+      - name: Check Worker JavaScript syntax
+        run: node --check worker/index.js
+      - name: Run security contract tests
+        run: python3 -m unittest discover -s tests -v
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact
