@@ -4,6 +4,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCHEMA = (ROOT / 'supabase' / 'schema.sql').read_text(encoding='utf-8').lower()
 WORKER = (ROOT / 'worker' / 'index.js').read_text(encoding='utf-8')
+HTML = (ROOT / 'index.html').read_text(encoding='utf-8')
 
 class SupabaseSecurityContractTests(unittest.TestCase):
     def test_orders_have_rls_enabled(self):
@@ -31,6 +32,25 @@ class SupabaseSecurityContractTests(unittest.TestCase):
         forbidden = ('NOWPAYMENTS_API_KEY=', 'IPN_SECRET=', 'NAKOPAY_API_KEY=', 'NAKOPAY_WEBHOOK_SECRET=')
         for marker in forbidden:
             self.assertNotIn(marker, WORKER)
+
+class PublicAccessContractTests(unittest.TestCase):
+    def test_public_tools_are_advertised_as_free_without_registration(self):
+        self.assertIn('A free-to-use digital workspace', HTML)
+        self.assertIn('Use the website without an account.', HTML)
+        self.assertIn('id="free-access"', HTML)
+
+    def test_customer_account_is_optional_and_guest_checkout_is_supported(self):
+        self.assertIn('Guest checkout is available.', HTML)
+        self.assertIn('account is optional', HTML.lower())
+        self.assertIn('authorization:', HTML)
+
+    def test_ai_generation_is_public_but_has_a_fair_use_limit(self):
+        self.assertIn('url.pathname === "/api/ai-generate"', WORKER)
+        self.assertIn('prior>=8', WORKER)
+        self.assertIn('expirationTtl:3600', WORKER)
+        ai_handler = WORKER.split('async function generateAiDraft', 1)[1].split('async function submitEnquiry', 1)[0]
+        self.assertNotIn('Authorization', ai_handler)
+        self.assertNotIn('currentCustomer(', ai_handler)
 
 if __name__ == '__main__':
     unittest.main()
