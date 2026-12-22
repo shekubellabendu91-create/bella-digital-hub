@@ -50,3 +50,12 @@ Do not submit this repository as production-ready or revenue-generating. First a
 - A limited current-file scan of index.html, promote.html, worker/index.js, worker/wrangler.toml, and supabase/schema.sql found no matches for the selected common private-key, API-key, or secret-assignment patterns. This is not a full secret scan and does not inspect all historical blobs.
 - GitHub's secret-scanning alerts endpoint was not available through the connected repository tool. A complete historical secret scan remains outstanding.
 - No dependency manifest or lockfile was found at the repository root; the Worker source has no package imports. This reduces package-manager surface but does not replace a full license/provenance review.
+
+## Cloudflare preview verification (2026-12-22)
+- Cloudflare Workers Builds preview deployment succeeded for commit b8a2d67335d4179af814bb3d3ac39fae50305889.
+- Preview URL: https://datafactor-readiness-review-bella-digital-hub.shekubellabendu91.workers.dev
+- Preview-specific KV namespace and D1 database were created and configured under the Wrangler `previews` block. Production KV and D1 identifiers remain at the top-level production configuration and were not changed.
+- The Preview AI binding is declared separately. No production AI, payment, or Supabase credentials were copied into the Preview.
+- The Worker syntax check passed and the Cloudflare preview deploy command completed successfully.
+- The preview URL was not independently browser-tested in this review. The preview D1 database is newly created and empty; application paths that expect tables still require schema/migration setup and runtime testing.
+- This deployment is a branch Preview only. The pull request remains unmerged and the production site was not changed.
